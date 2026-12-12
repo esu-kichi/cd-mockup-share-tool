@@ -198,7 +198,7 @@ function inferFile(name, width, height, isFree){
   const has = (...words) => words.some(w => c.includes(w));
   const ratio = (width && height) ? width / height : null;
   const one = slot => ({ targets:[[slot, null]] });
-  const sheet = key => ({ targets: REGIONS[key] });
+  const sheet = key => ({ targets: REGIONS[key].map(([slot, region]) => [slot, region, key]) });
 
   if (/版\s*\d/.test(n) || has('plate') || (has('cap') && has('ura','裏'))) return { skip:true };
 
@@ -271,7 +271,186 @@ function loadImage(url){
     .then(r => { imgCache.set(url, r); return r; })
     .catch(() => null);
 }
-const driveThumb = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`;
+const driveThumb = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w2400`;
+
+
+/* ---------- トンボ検出 ---------- */
+const tomboCache = new Map();
+let detectionNotes = [];
+function detectTombo(img){
+  const maxDim = 2400;
+  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d', { willReadFrequently:true });
+  ctx.drawImage(img, 0, 0, w, h);
+  let data;
+  try { data = ctx.getImageData(0, 0, w, h).data; } catch(e){ return null; }
+  const dark = new Uint8Array(w * h), white = new Uint8Array(w * h);
+  for (let i = 0, p = 0; i < w * h; i++, p += 4){
+    const r = data[p], g = data[p+1], b = data[p+2];
+    const gray = (r + g + b) / 3, sat = Math.max(r,g,b) - Math.min(r,g,b);
+    dark[i] = (gray < 190 && sat < 40) ? 1 : 0;
+    white[i] = gray > 242 ? 1 : 0;
+  }
+  // 細い直線セグメント（周囲が白地のものだけ＝トンボ候補）
+  function segments(horizontal){
+    const n = horizontal ? h : w, m = horizontal ? w : h;
+    const minLen = Math.max(10, m * (horizontal ? 0.008 : 0.015));
+    const maxLen = m * (horizontal ? 0.06 : 0.10);
+    const at = (i, j) => horizontal ? dark[i*w + j] : dark[j*w + i];
+    const wat = (i, j) => horizontal ? white[i*w + j] : white[j*w + i];
+    const out = [];
+    for (let i = 0; i < n; i++){
+      let j = 0;
+      while (j < m){
+        if (at(i, j)){
+          const j0 = j;
+          while (j < m && at(i, j)) j++;
+          const len = j - j0;
+          if (len >= minLen && len <= maxLen){
+            let ok = true;
+            for (const d of [-5, 5]){
+              const ii = i + d;
+              if (ii < 0 || ii >= n) continue;
+              let cnt = 0;
+              for (let k = 0; k < 5; k++){
+                const jj = Math.round(j0 + (len - 1) * k / 4);
+                if (wat(ii, jj)) cnt++;
+              }
+              if (cnt < 3) ok = false;
+            }
+            if (ok) out.push([i, j0, j - 1]);
+          }
+        } else j++;
+      }
+    }
+    // 隣接行の同一セグメントを統合（線の太さ）
+    out.sort((a,b) => a[0]-b[0] || a[1]-b[1]);
+    const merged = [], used = new Array(out.length).fill(false);
+    for (let idx = 0; idx < out.length; idx++){
+      if (used[idx]) continue;
+      const [i, j0, j1] = out[idx];
+      const poss = [i]; used[idx] = true;
+      for (let k = idx + 1; k < out.length; k++){
+        const [i2, a0, a1] = out[k];
+        if (i2 - i > 3) break;
+        if (Math.abs(a0-j0) <= 3 && Math.abs(a1-j1) <= 3){ poss.push(i2); used[k] = true; }
+      }
+      if (Math.max(...poss) - Math.min(...poss) <= 3)
+        merged.push([poss.reduce((a,b)=>a+b,0)/poss.length, j0, j1]);
+    }
+    return merged;
+  }
+  function clusters(items, dim, other){
+    const groups = [];
+    for (const it of items.sort((a,b) => a[0]-b[0])){
+      const g = groups[groups.length - 1];
+      if (g && it[0] - g[g.length-1][0] <= Math.max(2, dim * 0.003)) g.push(it);
+      else groups.push([it]);
+    }
+    const out = [];
+    for (const g of groups){
+      const top = g.filter(x => x[2] < other * 0.34);
+      const bot = g.filter(x => x[1] > other * 0.66);
+      if (!top.length || !bot.length) continue;   // 両側にトンボがある線だけ
+      out.push({
+        p: g.reduce((a,x) => a + x[0], 0) / g.length / dim,
+        topEnd: Math.max(...top.map(x => x[2])) / other,
+        botStart: Math.min(...bot.map(x => x[1])) / other,
+      });
+    }
+    return out;
+  }
+  const vx = clusters(segments(false).filter(s => s[2] < h*0.34 || s[1] > h*0.66), w, h);
+  const hy = clusters(segments(true).filter(s => s[2] < w*0.45 || s[1] > w*0.55), h, w);
+  if (vx.length < 2 && hy.length < 2) return null;
+
+  // 仕上がり位置: 外側の対（塗り足し線＋仕上がり線）なら内側、単独ならその線
+  function trimPair(lines){
+    if (lines.length < 2) return null;
+    const ps = lines.map(l => l.p);
+    const left = (ps[1] - ps[0] < 0.018) ? ps[1] : ps[0];
+    const right = (ps[ps.length-1] - ps[ps.length-2] < 0.018) ? ps[ps.length-2] : ps[ps.length-1];
+    return [left, right];
+  }
+  const tx = trimPair(vx), ty = trimPair(hy);
+  let x0, x1, y0, y1;
+  if (tx){ [x0, x1] = tx; }
+  else if (hy.length){ x0 = Math.max(...hy.map(l => l.topEnd)) + 0.014; x1 = Math.min(...hy.map(l => l.botStart)) - 0.014; }
+  if (ty){ [y0, y1] = ty; }
+  else if (vx.length){ y0 = Math.max(...vx.map(l => l.topEnd)) + 0.014; y1 = Math.min(...vx.map(l => l.botStart)) - 0.014; }
+  // 片側だけ取れた場合はセンタートンボで対称補完
+  const centerY = hy.find(l => Math.abs(l.p - 0.5) < 0.01)?.p;
+  if (hy.length >= 2 && centerY != null){
+    if (Math.abs(y0 - centerY) < 0.05 && y1 > centerY) y0 = 2*centerY - y1;
+    if (Math.abs(y1 - centerY) < 0.05 && y0 < centerY) y1 = 2*centerY - y0;
+  }
+  if (!(x1 > x0 && y1 > y0)) return null;
+  if (x1 - x0 < 0.05 || y1 - y0 < 0.05 || x1 - x0 > 0.98 || y1 - y0 > 0.98) return null;
+  return { vx, hy, trim:{ x0, x1, y0, y1 }, aspect: w / h };
+}
+
+/* トンボ位置からシート種別・スロットごとの切り抜き範囲を決める */
+function regionForSheet(kind, slotId, det, fileName){
+  if (!det) return null;
+  const { x0, x1, y0, y1 } = det.trim;
+  const rect = (ax, bx, ay = y0, by = y1, extra = {}) =>
+    ({ x:ax, y:ay, w:bx-ax, h:by-ay, trim:true, ...extra });
+  if (kind === 'inlayBack' || kind === 'inlayFront' || kind === 'silkLabel')
+    return rect(x0, x1);
+  if (kind === 'capOmote'){
+    const folds = det.vx.map(l => l.p).filter(p => p > x0 + 0.03 && p < x1 - 0.02);
+    const target = x0 + (x1 - x0) * 0.64;
+    const fold = folds.length ? folds.reduce((a,b) => Math.abs(b-target) < Math.abs(a-target) ? b : a) : target;
+    return slotId === 'obiBack' ? rect(fold, x1) : rect(x0, fold);
+  }
+  if (kind === 'jacketOmote' || kind === 'jacketUra'){
+    // ページ境界線（近接線は統合、仕上がり端近くの折り線は除く）
+    const bounds = (lines, lo, hi) => {
+      const ps = lines.map(l => l.p).filter(p => p >= lo - 0.001 && p <= hi + 0.001).sort((a,b) => a-b);
+      const out = [];
+      for (const p of ps){
+        if (out.length && p - out[out.length-1] < 0.012) out[out.length-1] = (out[out.length-1] + p) / 2;
+        else out.push(p);
+      }
+      const kept = out.filter((p, i) =>
+        i === 0 || i === out.length - 1 || (p - lo > 0.025 && hi - p > 0.025));
+      if (!kept.length || Math.abs(kept[0] - lo) > 0.01) kept.unshift(lo);
+      if (Math.abs(kept[kept.length-1] - hi) > 0.01) kept.push(hi);
+      return kept;
+    };
+    const bx = bounds(det.vx, x0, x1);
+    // 中央線がセンタートンボか行境界かは、ページが正方形に近くなる方で判定
+    const byAll = bounds(det.hy, y0, y1);
+    const byNoCenter = bounds(det.hy.filter(l => Math.abs(l.p - 0.5) > 0.01), y0, y1);
+    const cellAspect = by => ((bx[1]-bx[0]) * (det.aspect || 1)) / (by[1]-by[0]);
+    const by = (byAll.length > byNoCenter.length &&
+      Math.abs(Math.log(cellAspect(byNoCenter))) <= Math.abs(Math.log(cellAspect(byAll))))
+      ? byNoCenter : byAll;
+    const cols = bx.length - 1, rows = Math.max(1, by.length - 1);
+    det.cols = cols; det.rows = rows;
+    const cell = (c0, c1 = c0 + 1, extra = {}) => rect(bx[c0], bx[c1], by[0], by[1] ?? y1, extra);
+    const pages = parseInt(String(fileName).match(/p(\d+)/i)?.[1] || '0', 10);
+    const omote = kind === 'jacketOmote';
+    if (cols <= 1) return omote ? (slotId === 'front' ? cell(0) : 'none')
+                                : (slotId === 'bookletBack' ? cell(0) : 'none');
+    if (cols === 2){
+      if (omote) return slotId === 'bookletBack' ? cell(0) : slotId === 'front' ? cell(1) : 'none';
+      return slotId === 'p23' ? cell(0, 2) : 'none';
+    }
+    // 3列以上: 左端=裏表紙、2列目=表紙（面付けの共通形）
+    if (omote){
+      if (slotId === 'bookletBack') return cell(0);
+      if (slotId === 'front') return cell(1);
+      if (slotId === 'p45' && cols >= 4 && (pages === 0 || pages <= 8)) return cell(2, 4);
+      return 'none';
+    }
+    if (slotId === 'p23' && (pages === 0 || pages <= 8)) return cell(1, 3, { flipHalves:true });
+    return 'none';
+  }
+  return null;
+}
 
 /* ---------- トリミングしてキャンバス化 ---------- */
 function makeSlotCanvas(slot){
@@ -306,10 +485,10 @@ function makeSlotCanvas(slot){
   const imgAspect = sw / sh, trimAspect = slot.w / slot.h;
   const bleedAspect = (slot.w + 6) / (slot.h + 6);
 
-  if (a.trim === 'auto' && Math.abs(imgAspect - bleedAspect) / bleedAspect < 0.02){
+  if (a.trim === 'auto' && !a.region?.trim && Math.abs(imgAspect - bleedAspect) / bleedAspect < 0.02){
     // 塗り足し3mm込みとみなして内側を切り抜く
     const fx = 3 / (slot.w + 6), fy = 3 / (slot.h + 6);
-    sx = sw * fx; sy = sh * fy; sw *= (1 - 2*fx); sh *= (1 - 2*fy);
+    sx += sw * fx; sy += sh * fy; sw *= (1 - 2*fx); sh *= (1 - 2*fy);
   }
   // 仕上がり比率に合わせて中央切り抜き＋ズーム／位置調整
   let cw = sw, ch = sw / trimAspect;
@@ -353,7 +532,7 @@ function buildSlotUI(){
     wrap.appendChild(div);
   }
   wrap.querySelectorAll('.fileSel').forEach(sel => {
-    sel.addEventListener('change', () => { assign[sel.dataset.slot].fileId = sel.value; assign[sel.dataset.slot].region = null; refresh(); });
+    sel.addEventListener('change', () => { assign[sel.dataset.slot].fileId = sel.value; assign[sel.dataset.slot].region = null; assign[sel.dataset.slot].sheetKind = null; refresh(); });
   });
   let timer = null;
   wrap.querySelectorAll('input[type=range]').forEach(r => {
@@ -382,10 +561,11 @@ function autoAssign(){
     const r = inferFile(f.name, f.width, f.height, slot => !assign[slot].fileId);
     if (r.skip) continue;
     let placed = false;
-    for (const [slotId, region] of (r.targets || [])){
+    for (const [slotId, region, kind] of (r.targets || [])){
       if (!assign[slotId].fileId){
         assign[slotId].fileId = f.id;
         assign[slotId].region = region;
+        assign[slotId].sheetKind = kind || null;
         placed = true;
       }
     }
@@ -424,6 +604,26 @@ function render2D(){
 async function refresh(){
   const urls = [...new Set(SLOTS.map(s => files.find(f => f.id === assign[s.id].fileId)?.url).filter(Boolean))];
   await Promise.all(urls.map(loadImage));
+  detectionNotes = [];
+  const noted = new Set();
+  for (const slot of SLOTS){
+    const a = assign[slot.id];
+    if (!a.sheetKind || !a.fileId) continue;
+    const file = files.find(f => f.id === a.fileId);
+    const loaded = file ? imgCache.get(file.url) : null;
+    if (!loaded?.cors) continue;
+    if (!tomboCache.has(file.url)) tomboCache.set(file.url, detectTombo(loaded.img));
+    const det = tomboCache.get(file.url);
+    const region = regionForSheet(a.sheetKind, slot.id, det, file.name);
+    if (region === 'none'){ a.fileId = ''; a.region = null; a.sheetKind = null; continue; }
+    if (region) a.region = region;
+    if (!noted.has(file.id)){
+      noted.add(file.id);
+      detectionNotes.push(det
+        ? `${file.name}: トンボ検出${det.cols ? `（歌詞カード ${det.cols}列×${det.rows}行）` : ''}`
+        : `${file.name}: トンボ未検出（固定位置で切り抜き）`);
+    }
+  }
   for (const slot of SLOTS) makeSlotCanvas(slot);
   render2D();
   update3DTextures();
@@ -457,12 +657,12 @@ async function loadDriveFolder(){
     files = imgs.map(f => ({
       id: f.id, name: f.name, source: 'drive',
       width: f.imageMediaMetadata?.width, height: f.imageMediaMetadata?.height,
-      url: f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+.*$/, '=s1600') : driveThumb(f.id),
+      url: f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+.*$/, '=s2400') : driveThumb(f.id),
     }));
-    for (const s of SLOTS){ assign[s.id].fileId = ''; assign[s.id].region = null; }
+    for (const s of SLOTS){ assign[s.id].fileId = ''; assign[s.id].region = null; assign[s.id].sheetKind = null; }
     const unassigned = autoAssign();
     await refresh();
-    setStatus(`<span class="ok">画像${files.length}件を読み込み、名前から類推して割り当てました。</span>\n${esc(assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}`);
+    setStatus(`<span class="ok">画像${files.length}件を読み込み、名前から類推して割り当てました。</span>\n${esc(assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}${detectionNotes.length ? '\n' + esc(detectionNotes.join('\n')) : ''}`);
   }catch(e){
     setStatus(`<span class="warn">読み込み失敗：${esc(e.message)}</span>\nフォルダの共有設定とAPIキーの制限（Drive API有効化・リファラー）を確認してください。`);
   }
@@ -477,10 +677,10 @@ async function loadLocalFiles(list){
     const loaded = await loadImage(f.url);
     if (loaded){ f.width = loaded.img.naturalWidth; f.height = loaded.img.naturalHeight; }
   }));
-  for (const s of SLOTS){ assign[s.id].fileId = ''; assign[s.id].region = null; }
+  for (const s of SLOTS){ assign[s.id].fileId = ''; assign[s.id].region = null; assign[s.id].sheetKind = null; }
   const unassigned = autoAssign();
   await refresh();
-  setStatus(`<span class="ok">ローカル画像を読み込み、名前から類推して割り当てました。</span>\n${esc(assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}\n※ローカル画像は共有URLに含められません（確認用）。`);
+  setStatus(`<span class="ok">ローカル画像を読み込み、名前から類推して割り当てました。</span>\n${esc(assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}${detectionNotes.length ? '\n' + esc(detectionNotes.join('\n')) : ''}\n※ローカル画像は共有URLに含められません（確認用）。`);
 }
 
 /* ---------- デモ画像 ---------- */
@@ -532,7 +732,7 @@ function makeShareUrl(){
     if (!a.fileId) continue;
     const f = files.find(x => x.id === a.fileId);
     if (!f || f.source !== 'drive'){ nonDrive++; continue; }
-    slots[s.id] = { id:f.id, name:f.name, zoom:a.zoom, x:a.x, y:a.y, region:a.region || null };
+    slots[s.id] = { id:f.id, name:f.name, zoom:a.zoom, x:a.x, y:a.y, region:a.region || null, sheetKind:a.sheetKind || null };
   }
   if (!Object.keys(slots).length){
     setStatus('<span class="warn">共有できるDrive画像が割り当てられていません。先にDriveフォルダを読み込んでください。</span>');
@@ -553,7 +753,7 @@ function applySharedConfig(cfg){
     const c = cfg.slots?.[s.id];
     if (c){
       files.push({ id:c.id, name:c.name || s.label, source:'drive', url:driveThumb(c.id) });
-      assign[s.id] = { fileId:c.id, zoom:c.zoom || 1, x:c.x || 0, y:c.y || 0, trim:'auto', region:c.region || null };
+      assign[s.id] = { fileId:c.id, zoom:c.zoom || 1, x:c.x || 0, y:c.y || 0, trim:'auto', region:c.region || null, sheetKind:c.sheetKind || null };
     } else {
       assign[s.id] = { fileId:'', zoom:1, x:0, y:0, trim:'auto' };
     }
