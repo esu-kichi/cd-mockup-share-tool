@@ -172,43 +172,78 @@ const SLOTS = [
 ];
 const slotById = Object.fromEntries(SLOTS.map(s => [s.id, s]));
 
-/* ファイル名キーワード → スロット（上から優先） */
-const NAME_RULES = [
-  ['obiBack',     /帯裏|オビ裏|obi[-_ ]?back/i],
-  ['obiFront',    /帯表|オビ表|帯|オビ|obi/i],
-  ['p23',         /p2[-_]?3|p23/i],
-  ['p45',         /p4[-_]?5|p45/i],
-  ['bookletBack', /裏表紙|back[-_ ]?cover|booklet[-_ ]?back/i],
-  ['inlayBack',   /バックインレイ裏|inlay[-_ ]?back|裏ジャケット|tray[-_ ]?back/i],
-  ['inlayFront',  /バックインレイ表|inlay[-_ ]?front|内側|tray[-_ ]?front/i],
-  ['disc',        /盤面|disc|label|silk/i],
-  ['front',       /表紙|ジャケット|front|cover|omote|p1(?![0-9])/i],
-];
-
-/* 入稿シート（トンボ付き）→ 複数スロットへ自動切り抜き。regionは画像に対する割合 */
-const SHEET_RULES = [
-  { re:/jacket[-_ ]?omote/i, targets:[
+/* ---------- ファイル名からの割り当て類推 ---------- */
+const REGIONS = {
+  jacketOmote: [
     ['bookletBack', {x:.069,  y:.194, w:.2155, h:.612}],
     ['front',       {x:.2845, y:.194, w:.2155, h:.612}],
     ['p45',         {x:.500,  y:.194, w:.431,  h:.612}],
-  ]},
-  { re:/jacket[-_ ]?ura/i, targets:[
+  ],
+  jacketUra: [
     ['p23', {x:.2845, y:.194, w:.431, h:.612, flipHalves:true}],
-  ]},
-  { re:/back[-_ ]?omote/i, targets:[
-    ['inlayBack', {x:.237, y:.204, w:.526, h:.591}],
-  ]},
-  { re:/back[-_ ]?ura/i, targets:[
-    ['inlayFront', {x:.237, y:.204, w:.526, h:.591}],
-  ]},
-  { re:/cap[-_ ]?omote/i, targets:[
+  ],
+  inlayBack:  [['inlayBack',  {x:.237, y:.204, w:.526, h:.591}]],
+  inlayFront: [['inlayFront', {x:.237, y:.204, w:.526, h:.591}]],
+  capOmote: [
     ['obiFront', {x:.4062, y:.210, w:.1189, h:.580}],
     ['obiBack',  {x:.5251, y:.210, w:.0784, h:.580}],
-  ]},
-  { re:/silk[-_ ]?label(?!.*版)/i, targets:[
-    ['disc', {x:.209, y:.294, w:.582, h:.412}],
-  ]},
-];
+  ],
+  silkLabel: [['disc', {x:.209, y:.294, w:.582, h:.412}]],
+};
+
+/* 名前（と分かる場合は縦横比）から割り当て先を類推する */
+function inferFile(name, width, height, isFree){
+  const n = String(name).normalize('NFKC').toLowerCase().replace(/\.[a-z0-9]+$/, '');
+  const c = n.replace(/[\s_\-./\\()[\]]+/g, '');
+  const has = (...words) => words.some(w => c.includes(w));
+  const ratio = (width && height) ? width / height : null;
+  const one = slot => ({ targets:[[slot, null]] });
+  const sheet = key => ({ targets: REGIONS[key] });
+
+  if (/版\s*\d/.test(n) || has('plate') || (has('cap') && has('ura','裏'))) return { skip:true };
+
+  const isJacket = has('jacket','booklet','ジャケット','ブックレット');
+  const isBack   = has('back','inlay','tray','バックインレイ','トレイ','裏ジャケット');
+  const isCap    = has('cap','キャップ');
+  const isObi    = has('obi','帯','オビ');
+  const isSilk   = has('silk','シルク');
+  const isDisc   = has('disc','label','レーベル','盤面');
+  const omote = has('omote','front','outer','表','外');
+  const ura   = has('ura','back','inner','裏','内','下');
+
+  if (isJacket && omote) return sheet('jacketOmote');
+  if (isJacket && ura)   return sheet('jacketUra');
+  if (isJacket && ratio && ratio > 2.4)
+    return sheet(isFree('front') ? 'jacketOmote' : 'jacketUra');
+  if (has('バックインレイ裏')) return sheet('inlayBack');
+  if (has('バックインレイ表')) return sheet('inlayFront');
+  if (isBack && omote) return sheet('inlayBack');
+  if (isBack && ura)   return sheet('inlayFront');
+  if (isCap && (omote || !ura)) return sheet('capOmote');
+  if (isSilk && isDisc) return sheet('silkLabel');
+
+  if (has('p23','p2p3','見開き1')) return one('p23');
+  if (has('p45','p4p5','見開き2')) return one('p45');
+  if (has('裏表紙','backcover','bookletback','lastpage')) return one('bookletBack');
+  if (/(^|[^0-9])p(8|12|16)([^0-9]|$)/.test(n) && !isJacket) return one('bookletBack');
+  if (has('表紙','frontcover','cover','omote') || /(^|[^0-9])p1([^0-9]|$)/.test(n)) return one('front');
+  if (isObi && ura) return one('obiBack');
+  if (isObi) return one('obiFront');
+  if (isDisc) return one('disc');
+  if (isBack) return one(isFree('inlayBack') ? 'inlayBack' : 'inlayFront');
+  if (isJacket) return one('front');
+  if (has('内側')) return one('inlayFront');
+
+  if (ratio){
+    if (ratio > 2.4) return sheet(isFree('front') ? 'jacketOmote' : 'jacketUra');
+    if (ratio > 1.75) return one(isFree('p23') ? 'p23' : 'p45');
+    if (ratio > 1.12 && ratio < 1.45) return one(isFree('inlayBack') ? 'inlayBack' : 'inlayFront');
+    if (ratio > .62 && ratio < .82) return sheet('silkLabel');
+    if (ratio < .5) return one(isFree('obiFront') ? 'obiFront' : 'obiBack');
+    if (ratio > .9 && ratio < 1.1) return one(isFree('front') ? 'front' : 'disc');
+  }
+  return { targets: [] };
+}
 
 /* ---------- 状態 ---------- */
 let files = [];            // {id, name, url, source:'drive'|'local'|'demo'}
@@ -342,25 +377,26 @@ function syncSlotUI(){
   });
 }
 function autoAssign(){
+  const unassigned = [];
   for (const f of files){
-    const sheet = SHEET_RULES.find(r => r.re.test(f.name));
-    if (sheet){
-      for (const [slotId, region] of sheet.targets){
-        if (!assign[slotId].fileId){
-          assign[slotId].fileId = f.id;
-          assign[slotId].region = region;
-        }
-      }
-      continue;
-    }
-    if (/cap[-_ ]?ura|silk[-_ ]?label.*版/i.test(f.name)) continue; // 帯裏面・盤面の版は使わない
-    for (const [slotId, re] of NAME_RULES){
-      if (re.test(f.name)){
-        if (!assign[slotId].fileId) assign[slotId].fileId = f.id;
-        break;
+    const r = inferFile(f.name, f.width, f.height, slot => !assign[slot].fileId);
+    if (r.skip) continue;
+    let placed = false;
+    for (const [slotId, region] of (r.targets || [])){
+      if (!assign[slotId].fileId){
+        assign[slotId].fileId = f.id;
+        assign[slotId].region = region;
+        placed = true;
       }
     }
+    if (!placed) unassigned.push(f.name);
   }
+  return unassigned;
+}
+function assignmentSummary(){
+  return SLOTS.filter(s => assign[s.id].fileId)
+    .map(s => `${s.label} ← ${files.find(f => f.id === assign[s.id].fileId)?.name || ''}`)
+    .join('\n');
 }
 
 /* ---------- 2D表示 ---------- */
@@ -409,7 +445,7 @@ async function loadDriveFolder(){
   localStorage.setItem('cdmock_api_key', key);
   setStatus('読み込み中…');
   const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
-  const fields = encodeURIComponent('files(id,name,mimeType,thumbnailLink)');
+  const fields = encodeURIComponent('files(id,name,mimeType,thumbnailLink,imageMediaMetadata(width,height))');
   const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=200&orderBy=name&key=${encodeURIComponent(key)}`;
   try{
     const res = await fetch(url);
@@ -420,26 +456,31 @@ async function loadDriveFolder(){
     if (!imgs.length){ setStatus('<span class="warn">フォルダ内に画像が見つかりませんでした。共有設定（リンクを知っている全員）を確認してください。</span>'); return; }
     files = imgs.map(f => ({
       id: f.id, name: f.name, source: 'drive',
+      width: f.imageMediaMetadata?.width, height: f.imageMediaMetadata?.height,
       url: f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+.*$/, '=s1600') : driveThumb(f.id),
     }));
-    for (const s of SLOTS) assign[s.id].fileId = '';
-    autoAssign();
+    for (const s of SLOTS){ assign[s.id].fileId = ''; assign[s.id].region = null; }
+    const unassigned = autoAssign();
     await refresh();
-    const assigned = SLOTS.filter(s => assign[s.id].fileId).length;
-    setStatus(`<span class="ok">画像${files.length}件を読み込み、${assigned}スロットに自動割り当てしました。</span>\n未割り当てのスロットは下のプルダウンで指定できます。`);
+    setStatus(`<span class="ok">画像${files.length}件を読み込み、名前から類推して割り当てました。</span>\n${esc(assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}`);
   }catch(e){
     setStatus(`<span class="warn">読み込み失敗：${esc(e.message)}</span>\nフォルダの共有設定とAPIキーの制限（Drive API有効化・リファラー）を確認してください。`);
   }
 }
 
 /* ---------- ローカル画像 ---------- */
-function loadLocalFiles(list){
+async function loadLocalFiles(list){
   const arr = [...list].filter(f => /^image\//.test(f.type));
   if (!arr.length) return;
   files = arr.map((f, i) => ({ id:'local-' + i + '-' + f.name, name:f.name, source:'local', url:URL.createObjectURL(f) }));
-  for (const s of SLOTS) assign[s.id].fileId = '';
-  autoAssign(); refresh();
-  setStatus('<span class="ok">ローカル画像を読み込みました。</span>\n※ローカル画像は共有URLに含められません（確認用）。');
+  await Promise.all(files.map(async f => {
+    const loaded = await loadImage(f.url);
+    if (loaded){ f.width = loaded.img.naturalWidth; f.height = loaded.img.naturalHeight; }
+  }));
+  for (const s of SLOTS){ assign[s.id].fileId = ''; assign[s.id].region = null; }
+  const unassigned = autoAssign();
+  await refresh();
+  setStatus(`<span class="ok">ローカル画像を読み込み、名前から類推して割り当てました。</span>\n${esc(assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}\n※ローカル画像は共有URLに含められません（確認用）。`);
 }
 
 /* ---------- デモ画像 ---------- */
