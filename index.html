@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>CDモックアップ確認</title>
+<style>
+  :root{
+    --bg:#f3f3f5; --panel:#ffffff; --ink:#1c1c1f; --muted:#6b6b72;
+    --line:#e2e2e7; --accent:#22222a; --accent-ink:#ffffff; --ok:#0a7d4f; --warn:#b3540a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink)}
+  header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:10}
+  header h1{font-size:16px;margin:0;font-weight:700;letter-spacing:.02em}
+  header .sub{font-size:12px;color:var(--muted)}
+  header .spacer{flex:1}
+  .layout{display:grid;grid-template-columns:380px 1fr;gap:16px;padding:16px;max-width:1500px;margin:0 auto;align-items:start}
+  body.viewer .layout{grid-template-columns:1fr;max-width:1100px}
+  body.viewer #creator{display:none}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .panel h2{font-size:13px;margin:0 0 10px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+  .panel + .panel{margin-top:16px}
+  label.f{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+  input[type=text],input[type=password],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fff;color:var(--ink)}
+  textarea{resize:vertical;min-height:52px;font-size:11px;word-break:break-all}
+  button{appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer}
+  button:hover{border-color:#c6c6cf}
+  button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+  button.small{padding:5px 10px;font-size:12px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .row > *{flex:0 0 auto}
+  .note{font-size:12px;color:var(--muted);line-height:1.7}
+  .note b{color:var(--ink)}
+  #status{font-size:12px;line-height:1.7;white-space:pre-wrap;margin-top:10px}
+  #status .ok{color:var(--ok)} #status .warn{color:var(--warn)}
+  .slot{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+  .slot .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .slot .name{font-size:13px;font-weight:600}
+  .slot .size{font-size:11px;color:var(--muted)}
+  .slot .adj{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+  .slot .adj label{font-size:10px;color:var(--muted);display:block}
+  .slot input[type=range]{width:100%}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tabs button[aria-selected=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  #stage3d{position:relative;height:min(68vh,640px);border-radius:12px;overflow:hidden;background:radial-gradient(120% 120% at 50% 20%,#ffffff 0%,#e8e8ec 55%,#d9d9df 100%)}
+  #stage3d canvas{display:block}
+  .controls3d{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px}
+  .controls3d .grp{display:flex;gap:8px;align-items:center}
+  .controls3d input[type=range]{width:170px}
+  .grid2d{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+  .card2d{text-align:center}
+  .card2d .cap{font-size:12px;color:var(--muted);margin-top:6px}
+  .frame{position:relative;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(20,20,30,.10)}
+  .frame img{width:100%;height:100%;object-fit:cover;display:block}
+  .frame.disc{border-radius:50%}
+  .frame .hole{position:absolute;left:50%;top:50%;width:12.5%;height:12.5%;transform:translate(-50%,-50%);border-radius:50%;background:var(--bg);border:1px solid #cfcfd6}
+  .frame .hub{position:absolute;left:50%;top:50%;width:30%;height:30%;transform:translate(-50%,-50%);border-radius:50%;border:1px solid rgba(0,0,0,.14);pointer-events:none}
+  .hidden{display:none !important}
+  @media (max-width:900px){
+    .layout{grid-template-columns:1fr}
+    #stage3d{height:56vh}
+  }
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="pageTitle">CDモックアップ確認</h1>
+    <div class="sub">ドラッグで回転 ／ ケースの開閉ができます</div>
+  </div>
+  <div class="spacer"></div>
+  <button id="editToggle" class="small hidden">編集モード</button>
+</header>
+
+<div class="layout">
+  <!-- 作成パネル -->
+  <div id="creator">
+    <section class="panel">
+      <h2>1. 画像を読み込む</h2>
+      <label class="f" for="titleInput">タイトル（共有先に表示）</label>
+      <input type="text" id="titleInput" value="CDモックアップ確認">
+      <label class="f" for="folderUrl">Google Drive フォルダURL（「リンクを知っている全員」で共有）</label>
+      <input type="text" id="folderUrl" placeholder="https://drive.google.com/drive/folders/…">
+      <label class="f" for="apiKey">Drive APIキー（このブラウザにだけ保存）</label>
+      <input type="password" id="apiKey" placeholder="AIza…">
+      <div class="row" style="margin-top:10px">
+        <button id="loadDrive" class="primary">フォルダを読み込む</button>
+        <button id="loadDemo">デモ画像</button>
+        <label class="row" style="margin:0">
+          <button id="pickLocal" type="button">ローカル画像</button>
+          <input type="file" id="localFiles" accept="image/*" multiple class="hidden">
+        </label>
+      </div>
+      <p class="note" style="margin-top:10px">
+        ファイル名に <b>表紙 / 裏表紙 / バックインレイ表 / バックインレイ裏 / 帯表 / 帯裏 / 盤面 / p2-3 / p4-5</b> を含めると自動で割り当てます。
+        フォルダには入稿原寸ではなく、長辺1600px程度の確認用コピーを入れるのがおすすめです。
+      </p>
+      <div id="status"></div>
+    </section>
+
+    <section class="panel">
+      <h2>2. 割り当てとトリミング調整</h2>
+      <div id="slots"></div>
+      <p class="note">塗り足し3mm込みの画像は自動で内側を切り抜きます。ずれる場合は拡大・位置で微調整してください。</p>
+    </section>
+
+    <section class="panel">
+      <h2>3. 共有URLを発行</h2>
+      <div class="row">
+        <button id="makeShare" class="primary">共有URLを作る</button>
+        <button id="copyShare">コピー</button>
+      </div>
+      <label class="f" for="shareUrl">共有URL（ファイルIDと設定をURLに埋め込みます）</label>
+      <textarea id="shareUrl" readonly placeholder="ここに共有URLが出ます"></textarea>
+      <p class="note">Drive側の共有を解除すれば、このURLは即座に無効になります。画像を同じファイルに上書きすると、共有済みURLの表示も最新版に変わります。</p>
+    </section>
+  </div>
+
+  <!-- プレビュー -->
+  <div id="preview">
+    <section class="panel">
+      <div class="tabs" role="tablist">
+        <button id="tab3d" aria-selected="true">3D</button>
+        <button id="tab2d" aria-selected="false">2D</button>
+      </div>
+      <div id="view3d">
+        <div id="stage3d"></div>
+        <div class="controls3d">
+          <div class="grp">
+            <button id="toggleOpen" class="primary">ケースを開く</button>
+            <input type="range" id="openRange" min="0" max="100" value="0" aria-label="開閉">
+          </div>
+          <div class="grp">
+            <label><input type="checkbox" id="autoRotate"> 自動回転</label>
+            <label><input type="checkbox" id="spinDisc"> 盤面を回す</label>
+          </div>
+          <div class="grp">
+            <button id="resetView" class="small">視点を戻す</button>
+            <button id="snapshot" class="small">PNG保存</button>
+          </div>
+        </div>
+      </div>
+      <div id="view2d" class="hidden">
+        <div class="grid2d" id="grid2d"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ---------- スロット定義 ---------- */
+const SLOTS = [
+  { id:'front',       label:'表紙',             w:120, h:120 },
+  { id:'bookletBack', label:'裏表紙',           w:120, h:120 },
+  { id:'inlayBack',   label:'バックインレイ裏', w:150, h:118 },
+  { id:'inlayFront',  label:'バックインレイ表', w:150, h:118 },
+  { id:'obiFront',    label:'帯・表',           w:36,  h:125 },
+  { id:'obiBack',     label:'帯・裏',           w:36,  h:125 },
+  { id:'disc',        label:'盤面',             w:120, h:120, circle:true },
+  { id:'p23',         label:'ブックレット p2-3', w:240, h:120 },
+  { id:'p45',         label:'ブックレット p4-5', w:240, h:120 },
+];
+const slotById = Object.fromEntries(SLOTS.map(s => [s.id, s]));
+
+/* ファイル名キーワード → スロット（上から優先） */
+const NAME_RULES = [
+  ['obiBack',     /帯裏|オビ裏|obi[-_ ]?back/i],
+  ['obiFront',    /帯表|オビ表|帯|オビ|obi/i],
+  ['p23',         /p2[-_]?3|p23/i],
+  ['p45',         /p4[-_]?5|p45/i],
+  ['bookletBack', /裏表紙|back[-_ ]?cover|booklet[-_ ]?back/i],
+  ['inlayBack',   /バックインレイ裏|inlay[-_ ]?back|裏ジャケット|tray[-_ ]?back/i],
+  ['inlayFront',  /バックインレイ表|inlay[-_ ]?front|内側|tray[-_ ]?front/i],
+  ['disc',        /盤面|disc|label|silk/i],
+  ['front',       /表紙|ジャケット|front|cover|omote|p1(?![0-9])/i],
+];
+
+/* ---------- 状態 ---------- */
+let files = [];            // {id, name, url, source:'drive'|'local'|'demo'}
+const assign = {};         // slotId -> {fileId, zoom, x, y, trim}
+for (const s of SLOTS) assign[s.id] = { fileId:'', zoom:1, x:0, y:0, trim:'auto' };
+const imgCache = new Map(); // url -> {img, cors}
+const slotCanvas = {};      // slotId -> canvas
+
+const $ = id => document.getElementById(id);
+function setStatus(html){ $('status').innerHTML = html; }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- 画像読み込み ---------- */
+function loadImage(url){
+  if (imgCache.has(url)) return Promise.resolve(imgCache.get(url));
+  const tryLoad = cors => new Promise((resolve, reject) => {
+    const img = new Image();
+    if (cors) img.crossOrigin = 'anonymous';
+    img.onload = () => resolve({ img, cors });
+    img.onerror = reject;
+    img.src = url;
+  });
+  return tryLoad(true)
+    .catch(() => tryLoad(false))
+    .then(r => { imgCache.set(url, r); return r; })
+    .catch(() => null);
+}
+const driveThumb = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`;
+
+/* ---------- トリミングしてキャンバス化 ---------- */
+function makeSlotCanvas(slot){
+  const W = 1024, H = Math.round(1024 * slot.h / slot.w);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const a = assign[slot.id];
+  const file = files.find(f => f.id === a.fileId);
+  const loaded = file ? imgCache.get(file.url) : null;
+
+  if (!loaded || !loaded.cors){
+    // プレースホルダ（未割り当て or CORS不可で3Dに貼れない場合）
+    const g = ctx.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,'#e9e9ee'); g.addColorStop(1,'#d4d4dc');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#8a8a94'; ctx.textAlign = 'center';
+    ctx.font = `600 ${Math.round(W*0.055)}px sans-serif`;
+    ctx.fillText(slot.label, W/2, H/2);
+    if (loaded && !loaded.cors){
+      ctx.font = `${Math.round(W*0.032)}px sans-serif`;
+      ctx.fillText('（3D表示不可：2Dで確認）', W/2, H/2 + W*0.07);
+    }
+    slotCanvas[slot.id] = cv; return cv;
+  }
+
+  const img = loaded.img;
+  let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+  const imgAspect = sw / sh, trimAspect = slot.w / slot.h;
+  const bleedAspect = (slot.w + 6) / (slot.h + 6);
+
+  if (a.trim === 'auto' && Math.abs(imgAspect - bleedAspect) / bleedAspect < 0.02){
+    // 塗り足し3mm込みとみなして内側を切り抜く
+    const fx = 3 / (slot.w + 6), fy = 3 / (slot.h + 6);
+    sx = sw * fx; sy = sh * fy; sw *= (1 - 2*fx); sh *= (1 - 2*fy);
+  }
+  // 仕上がり比率に合わせて中央切り抜き＋ズーム／位置調整
+  let cw = sw, ch = sw / trimAspect;
+  if (ch > sh){ ch = sh; cw = sh * trimAspect; }
+  cw /= a.zoom; ch /= a.zoom;
+  const cx = sx + (sw - cw) / 2 + (a.x / 100) * Math.max(0, sw - cw) / 2;
+  const cy = sy + (sh - ch) / 2 + (a.y / 100) * Math.max(0, sh - ch) / 2;
+  ctx.drawImage(img, cx, cy, cw, ch, 0, 0, W, H);
+
+  if (slot.circle){
+    // 中心穴とハブリング
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath(); ctx.arc(W/2, H/2, W*0.0625, 0, Math.PI*2); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(W/2, H/2, W*0.15, 0, Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W/2, H/2, W*0.0625, 0, Math.PI*2); ctx.stroke();
+  }
+  slotCanvas[slot.id] = cv; return cv;
+}
+
+/* ---------- 作成パネルUI ---------- */
+function buildSlotUI(){
+  const wrap = $('slots'); wrap.innerHTML = '';
+  for (const slot of SLOTS){
+    const div = document.createElement('div'); div.className = 'slot';
+    div.innerHTML = `
+      <div class="head"><span class="name">${slot.label}</span><span class="size">${slot.w}×${slot.h}mm</span></div>
+      <select data-slot="${slot.id}" class="fileSel"><option value="">（未割り当て）</option></select>
+      <div class="adj">
+        <div><label>拡大</label><input type="range" min="100" max="160" value="100" data-adj="zoom" data-slot="${slot.id}"></div>
+        <div><label>左右</label><input type="range" min="-100" max="100" value="0" data-adj="x" data-slot="${slot.id}"></div>
+        <div><label>上下</label><input type="range" min="-100" max="100" value="0" data-adj="y" data-slot="${slot.id}"></div>
+      </div>`;
+    wrap.appendChild(div);
+  }
+  wrap.querySelectorAll('.fileSel').forEach(sel => {
+    sel.addEventListener('change', () => { assign[sel.dataset.slot].fileId = sel.value; refresh(); });
+  });
+  let timer = null;
+  wrap.querySelectorAll('input[type=range]').forEach(r => {
+    r.addEventListener('input', () => {
+      const a = assign[r.dataset.slot];
+      if (r.dataset.adj === 'zoom') a.zoom = r.value / 100; else a[r.dataset.adj] = Number(r.value);
+      clearTimeout(timer); timer = setTimeout(refresh, 120);
+    });
+  });
+}
+function syncSlotUI(){
+  document.querySelectorAll('.fileSel').forEach(sel => {
+    const cur = assign[sel.dataset.slot].fileId;
+    sel.innerHTML = '<option value="">（未割り当て）</option>' +
+      files.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
+    sel.value = cur;
+  });
+  document.querySelectorAll('#slots input[type=range]').forEach(r => {
+    const a = assign[r.dataset.slot];
+    r.value = r.dataset.adj === 'zoom' ? Math.round(a.zoom * 100) : a[r.dataset.adj];
+  });
+}
+function autoAssign(){
+  for (const f of files){
+    for (const [slotId, re] of NAME_RULES){
+      if (re.test(f.name)){
+        if (!assign[slotId].fileId) assign[slotId].fileId = f.id;
+        break;
+      }
+    }
+  }
+}
+
+/* ---------- 2D表示 ---------- */
+function render2D(){
+  const grid = $('grid2d'); grid.innerHTML = '';
+  for (const slot of SLOTS){
+    const a = assign[slot.id];
+    const file = files.find(f => f.id === a.fileId);
+    const loaded = file ? imgCache.get(file.url) : null;
+    const src = (loaded && loaded.cors) ? slotCanvas[slot.id].toDataURL('image/jpeg', .9)
+              : (file ? file.url : slotCanvas[slot.id].toDataURL('image/jpeg', .9));
+    const maxW = slot.w >= 200 ? 420 : (slot.w < 60 ? 110 : 260);
+    const card = document.createElement('div'); card.className = 'card2d';
+    card.innerHTML = `
+      <div class="frame ${slot.circle ? 'disc' : ''}" style="width:${maxW}px;aspect-ratio:${slot.w}/${slot.h}">
+        <img src="${src}" alt="${slot.label}">
+        ${slot.circle ? '<div class="hub"></div><div class="hole"></div>' : ''}
+      </div>
+      <div class="cap">${slot.label}${file ? '：' + esc(file.name) : '（未割り当て）'}</div>`;
+    grid.appendChild(card);
+  }
+}
+
+/* ---------- 全体リフレッシュ ---------- */
+async function refresh(){
+  const urls = [...new Set(SLOTS.map(s => files.find(f => f.id === assign[s.id].fileId)?.url).filter(Boolean))];
+  await Promise.all(urls.map(loadImage));
+  for (const slot of SLOTS) makeSlotCanvas(slot);
+  render2D();
+  update3DTextures();
+  syncSlotUI();
+}
+
+/* ---------- Drive読み込み ---------- */
+function extractFolderId(text){
+  const m = String(text).match(/folders\/([A-Za-z0-9_-]+)/) || String(text).match(/[?&]id=([A-Za-z0-9_-]+)/);
+  if (m) return m[1];
+  const t = String(text).trim();
+  return /^[A-Za-z0-9_-]{10,}$/.test(t) ? t : null;
+}
+async function loadDriveFolder(){
+  const folderId = extractFolderId($('folderUrl').value);
+  const key = $('apiKey').value.trim();
+  if (!folderId){ setStatus('<span class="warn">フォルダURLからIDを取り出せませんでした。</span>'); return; }
+  if (!key){ setStatus('<span class="warn">Drive APIキーを入力してください（取得手順はREADME参照）。</span>'); return; }
+  localStorage.setItem('cdmock_api_key', key);
+  setStatus('読み込み中…');
+  const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
+  const fields = encodeURIComponent('files(id,name,mimeType,thumbnailLink)');
+  const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=200&orderBy=name&key=${encodeURIComponent(key)}`;
+  try{
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+    const imgs = (data.files || []).filter(f =>
+      /^image\//.test(f.mimeType) || f.mimeType === 'application/pdf' || /photoshop/.test(f.mimeType));
+    if (!imgs.length){ setStatus('<span class="warn">フォルダ内に画像が見つかりませんでした。共有設定（リンクを知っている全員）を確認してください。</span>'); return; }
+    files = imgs.map(f => ({
+      id: f.id, name: f.name, source: 'drive',
+      url: f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+.*$/, '=s1600') : driveThumb(f.id),
+    }));
+    for (const s of SLOTS) assign[s.id].fileId = '';
+    autoAssign();
+    await refresh();
+    const assigned = SLOTS.filter(s => assign[s.id].fileId).length;
+    setStatus(`<span class="ok">画像${files.length}件を読み込み、${assigned}スロットに自動割り当てしました。</span>\n未割り当てのスロットは下のプルダウンで指定できます。`);
+  }catch(e){
+    setStatus(`<span class="warn">読み込み失敗：${esc(e.message)}</span>\nフォルダの共有設定とAPIキーの制限（Drive API有効化・リファラー）を確認してください。`);
+  }
+}
+
+/* ---------- ローカル画像 ---------- */
+function loadLocalFiles(list){
+  const arr = [...list].filter(f => /^image\//.test(f.type));
+  if (!arr.length) return;
+  files = arr.map((f, i) => ({ id:'local-' + i + '-' + f.name, name:f.name, source:'local', url:URL.createObjectURL(f) }));
+  for (const s of SLOTS) assign[s.id].fileId = '';
+  autoAssign(); refresh();
+  setStatus('<span class="ok">ローカル画像を読み込みました。</span>\n※ローカル画像は共有URLに含められません（確認用）。');
+}
+
+/* ---------- デモ画像 ---------- */
+function demoImage(slot, hue){
+  const W = 900, H = Math.round(900 * slot.h / slot.w);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, `hsl(${hue} 65% 62%)`); g.addColorStop(1, `hsl(${(hue+70)%360} 70% 38%)`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,.20)';
+  for (let i = 0; i < 5; i++){ ctx.beginPath(); ctx.arc(W*(.15+.18*i), H*(.85-.13*i), W*.11, 0, Math.PI*2); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.textAlign = 'center';
+  if (slot.w < 60){
+    ctx.save(); ctx.translate(W/2, H/2); ctx.rotate(-Math.PI/2);
+    ctx.font = `700 ${Math.round(H*0.055)}px sans-serif`;
+    ctx.fillText(slot.label + '　DEMO TITLE', 0, 0); ctx.restore();
+  } else {
+    ctx.font = `700 ${Math.round(W*0.075)}px sans-serif`;
+    ctx.fillText('DEMO TITLE', W/2, H*0.44);
+    ctx.font = `500 ${Math.round(W*0.045)}px sans-serif`;
+    ctx.fillText(slot.label, W/2, H*0.44 + W*0.09);
+  }
+  return cv.toDataURL('image/png');
+}
+function loadDemo(){
+  files = SLOTS.map((s, i) => ({ id:'demo-' + s.id, name:'デモ_' + s.label + '.png', source:'demo', url:demoImage(s, i * 40) }));
+  for (const s of SLOTS) assign[s.id].fileId = 'demo-' + s.id;
+  refresh();
+  setStatus('<span class="ok">デモ画像を表示中です。</span>Driveフォルダを読み込むと差し替わります。');
+}
+
+/* ---------- 共有URL ---------- */
+function encodeConfig(cfg){
+  const bytes = new TextEncoder().encode(JSON.stringify(cfg));
+  let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeConfig(str){
+  const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+function makeShareUrl(){
+  const slots = {};
+  let nonDrive = 0;
+  for (const s of SLOTS){
+    const a = assign[s.id];
+    if (!a.fileId) continue;
+    const f = files.find(x => x.id === a.fileId);
+    if (!f || f.source !== 'drive'){ nonDrive++; continue; }
+    slots[s.id] = { id:f.id, name:f.name, zoom:a.zoom, x:a.x, y:a.y };
+  }
+  if (!Object.keys(slots).length){
+    setStatus('<span class="warn">共有できるDrive画像が割り当てられていません。先にDriveフォルダを読み込んでください。</span>');
+    return;
+  }
+  const cfg = { v:1, title:$('titleInput').value.trim() || 'CDモックアップ確認', slots };
+  const url = location.origin + location.pathname + '#c=' + encodeConfig(cfg);
+  $('shareUrl').value = url;
+  history.replaceState(null, '', '#c=' + encodeConfig(cfg));
+  setStatus(`<span class="ok">共有URLを作りました。</span>${nonDrive ? `\n※Drive以外の画像${nonDrive}件は含まれていません。` : ''}`);
+}
+function applySharedConfig(cfg){
+  $('titleInput').value = cfg.title || 'CDモックアップ確認';
+  $('pageTitle').textContent = cfg.title || 'CDモックアップ確認';
+  document.title = cfg.title || 'CDモックアップ確認';
+  files = [];
+  for (const s of SLOTS){
+    const c = cfg.slots?.[s.id];
+    if (c){
+      files.push({ id:c.id, name:c.name || s.label, source:'drive', url:driveThumb(c.id) });
+      assign[s.id] = { fileId:c.id, zoom:c.zoom || 1, x:c.x || 0, y:c.y || 0, trim:'auto' };
+    } else {
+      assign[s.id] = { fileId:'', zoom:1, x:0, y:0, trim:'auto' };
+    }
+  }
+}
+
+/* ---------- 3D ---------- */
+let renderer, scene, camera, controls, lidGroup, obiGroup, discGroup;
+let openAmount = 0, targetOpen = 0, sceneReady = false;
+const matMap = {};   // slotId -> [{mat, offsetX, repeatX}]
+const obiMats = [];
+function regMat(slotId, mat, offsetX = 0, repeatX = 1){
+  (matMap[slotId] ??= []).push({ mat, offsetX, repeatX });
+  return mat;
+}
+function slotMaterial(slotId, offsetX, repeatX, opts = {}){
+  const mat = new THREE.MeshStandardMaterial({ roughness:.55, metalness:0, ...opts });
+  return regMat(slotId, mat, offsetX, repeatX);
+}
+function update3DTextures(){
+  if (!sceneReady) return;
+  for (const slot of SLOTS){
+    const entries = matMap[slot.id] || [];
+    for (const e of entries){
+      const tex = new THREE.CanvasTexture(slotCanvas[slot.id]);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      tex.offset.x = e.offsetX; tex.repeat.x = e.repeatX;
+      if (e.mat.map) e.mat.map.dispose();
+      e.mat.map = tex; e.mat.needsUpdate = true;
+    }
+  }
+}
+function init3D(){
+  const stage = $('stage3d');
+  renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, preserveDrawingBuffer:true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  stage.appendChild(renderer.domElement);
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(38, 1, .1, 100);
+  camera.position.set(1.7, .95, 2.9);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.minDistance = 1.6; controls.maxDistance = 7;
+  controls.maxPolarAngle = Math.PI * .72;
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9aa5, 1.15));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(2.5, 3.5, 4); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xdfe8ff, .5);
+  fill.position.set(-3, 1, -2.5); scene.add(fill);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(12, 12),
+    new THREE.ShadowMaterial({ opacity:.16 }));
+  ground.rotation.x = -Math.PI/2; ground.position.y = -.88; ground.receiveShadow = true;
+  scene.add(ground);
+
+  const W = 1.42, H = 1.25, D = .105;
+  const caseGroup = new THREE.Group(); scene.add(caseGroup);
+  const plastic = new THREE.MeshPhysicalMaterial({
+    color:0xffffff, transparent:true, opacity:.15, roughness:.08, metalness:0,
+    side:THREE.DoubleSide, depthWrite:false });
+  const plasticEdge = plastic.clone(); plasticEdge.opacity = .38;
+
+  /* 背面トレイ＋バックインレイ */
+  const tray = new THREE.Mesh(
+    new THREE.BoxGeometry(W, H, .065),
+    new THREE.MeshStandardMaterial({ color:0x1b1b1f, roughness:.6 }));
+  tray.position.z = -.02; tray.castShadow = true; caseGroup.add(tray);
+
+  // インレイ中央部（両端の背表紙部分を除く）を使う
+  const inlayBack = new THREE.Mesh(new THREE.PlaneGeometry(W, H),
+    slotMaterial('inlayBack', .04, .92));
+  inlayBack.position.z = -.0535; inlayBack.rotation.y = Math.PI; caseGroup.add(inlayBack);
+
+  const spineL = new THREE.Mesh(new THREE.PlaneGeometry(D, H),
+    slotMaterial('inlayBack', 0, .04));
+  spineL.position.set(-W/2 - .001, 0, 0); spineL.rotation.y = -Math.PI/2; caseGroup.add(spineL);
+  const spineR = new THREE.Mesh(new THREE.PlaneGeometry(D, H),
+    slotMaterial('inlayBack', .96, .04));
+  spineR.position.set(W/2 + .001, 0, 0); spineR.rotation.y = Math.PI/2; caseGroup.add(spineR);
+
+  const inlayFront = new THREE.Mesh(new THREE.PlaneGeometry(W - .02, H - .02),
+    slotMaterial('inlayFront', .04, .92));
+  inlayFront.position.z = .013; caseGroup.add(inlayFront);
+
+  /* 盤面 */
+  discGroup = new THREE.Group(); discGroup.position.set(.07, 0, .03); caseGroup.add(discGroup);
+  const silver = new THREE.MeshStandardMaterial({ color:0xd8d8de, roughness:.3, metalness:.7 });
+  const discMat = slotMaterial('disc', 0, 1, { roughness:.35, transparent:true });
+  const disc = new THREE.Mesh(
+    new THREE.CylinderGeometry(.60, .60, .014, 72), [silver, discMat, silver]);
+  disc.rotation.x = Math.PI/2; disc.castShadow = true; discGroup.add(disc);
+  const hub = new THREE.Mesh(
+    new THREE.CylinderGeometry(.078, .078, .035, 32),
+    new THREE.MeshStandardMaterial({ color:0x26262c, roughness:.5 }));
+  hub.rotation.x = Math.PI/2; hub.position.z = .012; discGroup.add(hub);
+
+  /* 前面の蓋（左端ヒンジ）＋ブックレット */
+  lidGroup = new THREE.Group(); lidGroup.position.set(-W/2, 0, 0); caseGroup.add(lidGroup);
+  const booklet = new THREE.Mesh(new THREE.PlaneGeometry(1.20, 1.20),
+    slotMaterial('front', 0, 1));
+  booklet.position.set(W/2 + .07, 0, .040); lidGroup.add(booklet);
+  const bookletBack = new THREE.Mesh(new THREE.PlaneGeometry(1.20, 1.20),
+    slotMaterial('bookletBack', 0, 1));
+  bookletBack.position.set(W/2 + .07, 0, .036); bookletBack.rotation.y = Math.PI; lidGroup.add(bookletBack);
+
+  const lidFront = new THREE.Mesh(new THREE.PlaneGeometry(W, H), plastic);
+  lidFront.position.set(W/2, 0, D/2); lidGroup.add(lidFront);
+  const edge = (w, h, d, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), plasticEdge);
+    m.position.set(x, y, z); lidGroup.add(m);
+  };
+  edge(W, .022, D, W/2,  H/2, 0); edge(W, .022, D, W/2, -H/2, 0);
+  edge(.022, H, D, W, 0, 0);      edge(.022, H, D, 0, 0, 0);
+
+  /* 帯（開けるとフェードアウト） */
+  obiGroup = new THREE.Group(); caseGroup.add(obiGroup);
+  const obiFrontMat = slotMaterial('obiFront', 0, 1, { transparent:true });
+  const obiBackMat  = slotMaterial('obiBack', 0, 1, { transparent:true });
+  const obiSpineMat = new THREE.MeshStandardMaterial({ color:0xf2f2f2, roughness:.6, transparent:true });
+  obiMats.push(obiFrontMat, obiBackMat, obiSpineMat);
+  const obiF = new THREE.Mesh(new THREE.PlaneGeometry(.36, H + .006), obiFrontMat);
+  obiF.position.set(-W/2 + .20, 0, D/2 + .004); obiGroup.add(obiF);
+  const obiB = new THREE.Mesh(new THREE.PlaneGeometry(.36, H + .006), obiBackMat);
+  obiB.position.set(-W/2 + .20, 0, -D/2 - .004); obiB.rotation.y = Math.PI; obiGroup.add(obiB);
+  const obiS = new THREE.Mesh(new THREE.PlaneGeometry(D + .008, H + .006), obiSpineMat);
+  obiS.position.set(-W/2 - .004, 0, 0); obiS.rotation.y = -Math.PI/2; obiGroup.add(obiS);
+
+  const resize = () => {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+  };
+  new ResizeObserver(resize).observe(stage); resize();
+
+  sceneReady = true;
+  renderer.setAnimationLoop(() => {
+    openAmount += (targetOpen - openAmount) * .09;
+    if (Math.abs(targetOpen - openAmount) < .001) openAmount = targetOpen;
+    lidGroup.rotation.y = -openAmount * 1.9;
+    const obiOpacity = Math.max(0, 1 - openAmount * 4);
+    obiGroup.visible = obiOpacity > .02;
+    for (const m of obiMats) m.opacity = obiOpacity;
+    if ($('spinDisc').checked) discGroup.rotation.z -= .012;
+    controls.autoRotate = $('autoRotate').checked;
+    controls.update();
+    renderer.render(scene, camera);
+  });
+}
+
+/* ---------- イベント ---------- */
+function wireEvents(){
+  $('loadDrive').addEventListener('click', loadDriveFolder);
+  $('loadDemo').addEventListener('click', loadDemo);
+  $('pickLocal').addEventListener('click', () => $('localFiles').click());
+  $('localFiles').addEventListener('change', e => loadLocalFiles(e.target.files));
+  $('makeShare').addEventListener('click', makeShareUrl);
+  $('copyShare').addEventListener('click', async () => {
+    if (!$('shareUrl').value) makeShareUrl();
+    if ($('shareUrl').value){
+      await navigator.clipboard.writeText($('shareUrl').value).catch(() => $('shareUrl').select());
+      setStatus('<span class="ok">共有URLをコピーしました。</span>');
+    }
+  });
+  $('titleInput').addEventListener('input', e => {
+    $('pageTitle').textContent = e.target.value || 'CDモックアップ確認';
+  });
+  const setTab = is3d => {
+    $('tab3d').setAttribute('aria-selected', is3d);
+    $('tab2d').setAttribute('aria-selected', !is3d);
+    $('view3d').classList.toggle('hidden', !is3d);
+    $('view2d').classList.toggle('hidden', is3d);
+  };
+  $('tab3d').addEventListener('click', () => setTab(true));
+  $('tab2d').addEventListener('click', () => setTab(false));
+  $('toggleOpen').addEventListener('click', () => {
+    targetOpen = targetOpen > .5 ? 0 : 1;
+    $('toggleOpen').textContent = targetOpen ? 'ケースを閉じる' : 'ケースを開く';
+    $('openRange').value = targetOpen * 100;
+  });
+  $('openRange').addEventListener('input', e => {
+    targetOpen = openAmount = e.target.value / 100;
+    $('toggleOpen').textContent = targetOpen > .5 ? 'ケースを閉じる' : 'ケースを開く';
+  });
+  $('resetView').addEventListener('click', () => {
+    camera.position.set(1.7, .95, 2.9); controls.target.set(0, 0, 0);
+  });
+  $('snapshot').addEventListener('click', () => {
+    renderer.render(scene, camera);
+    renderer.domElement.toBlob(blob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'cd-mockup.png'; a.click();
+      URL.revokeObjectURL(a.href);
+    });
+  });
+  $('editToggle').addEventListener('click', () => {
+    const viewer = document.body.classList.toggle('viewer');
+    $('editToggle').textContent = viewer ? '編集モード' : '共有先の見た目';
+  });
+}
+
+/* ---------- 初期化 ---------- */
+buildSlotUI();
+for (const slot of SLOTS) makeSlotCanvas(slot);
+init3D();
+wireEvents();
+$('apiKey').value = localStorage.getItem('cdmock_api_key') || '';
+const shared = location.hash.match(/#c=([A-Za-z0-9_-]+)/);
+if (shared){
+  try{
+    applySharedConfig(decodeConfig(shared[1]));
+    document.body.classList.add('viewer');
+    $('editToggle').classList.remove('hidden');
+    refresh();
+  }catch(e){
+    loadDemo();
+    setStatus('<span class="warn">共有URLの読み取りに失敗しました。</span>');
+  }
+} else {
+  loadDemo();
+}
+</script>
+</body>
+</html>
