@@ -100,8 +100,7 @@
         </label>
       </div>
       <p class="note" style="margin-top:10px">
-        ファイル名に <b>表紙 / 裏表紙 / バックインレイ表 / バックインレイ裏 / 帯表 / 帯裏 / 盤面 / p2-3 / p4-5</b> を含めると自動で割り当てます。
-        フォルダには入稿原寸ではなく、長辺1600px程度の確認用コピーを入れるのがおすすめです。
+        入稿シート（jacket / back / cap / silk-label 等）や、ファイル名に <b>表紙 / 帯 / 盤面</b> などを含む画像は、自動で割り当てて切り抜きます。
       </p>
       <div id="status"></div>
     </section>
@@ -165,8 +164,8 @@ const SLOTS = [
   { id:'bookletBack', label:'裏表紙',           w:120, h:120 },
   { id:'inlayBack',   label:'バックインレイ裏', w:150, h:118 },
   { id:'inlayFront',  label:'バックインレイ表', w:150, h:118 },
-  { id:'obiFront',    label:'帯・表',           w:36,  h:125 },
-  { id:'obiBack',     label:'帯・裏',           w:36,  h:125 },
+  { id:'obiFront',    label:'帯・表',           w:35,  h:120 },
+  { id:'obiBack',     label:'帯・裏',           w:23,  h:120 },
   { id:'disc',        label:'盤面',             w:120, h:120, circle:true },
   { id:'p23',         label:'ブックレット p2-3', w:240, h:120 },
   { id:'p45',         label:'ブックレット p4-5', w:240, h:120 },
@@ -184,6 +183,31 @@ const NAME_RULES = [
   ['inlayFront',  /バックインレイ表|inlay[-_ ]?front|内側|tray[-_ ]?front/i],
   ['disc',        /盤面|disc|label|silk/i],
   ['front',       /表紙|ジャケット|front|cover|omote|p1(?![0-9])/i],
+];
+
+/* 入稿シート（トンボ付き）→ 複数スロットへ自動切り抜き。regionは画像に対する割合 */
+const SHEET_RULES = [
+  { re:/jacket[-_ ]?omote/i, targets:[
+    ['bookletBack', {x:.069,  y:.194, w:.2155, h:.612}],
+    ['front',       {x:.2845, y:.194, w:.2155, h:.612}],
+    ['p45',         {x:.500,  y:.194, w:.431,  h:.612}],
+  ]},
+  { re:/jacket[-_ ]?ura/i, targets:[
+    ['p23', {x:.2845, y:.194, w:.431, h:.612, flipHalves:true}],
+  ]},
+  { re:/back[-_ ]?omote/i, targets:[
+    ['inlayBack', {x:.237, y:.204, w:.526, h:.591}],
+  ]},
+  { re:/back[-_ ]?ura/i, targets:[
+    ['inlayFront', {x:.237, y:.204, w:.526, h:.591}],
+  ]},
+  { re:/cap[-_ ]?omote/i, targets:[
+    ['obiFront', {x:.4062, y:.210, w:.1189, h:.580}],
+    ['obiBack',  {x:.5251, y:.210, w:.0784, h:.580}],
+  ]},
+  { re:/silk[-_ ]?label(?!.*版)/i, targets:[
+    ['disc', {x:.209, y:.294, w:.582, h:.412}],
+  ]},
 ];
 
 /* ---------- 状態 ---------- */
@@ -240,6 +264,10 @@ function makeSlotCanvas(slot){
 
   const img = loaded.img;
   let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+  if (a.region){
+    sx = a.region.x * sw; sy = a.region.y * sh;
+    sw = a.region.w * img.naturalWidth; sh = a.region.h * img.naturalHeight;
+  }
   const imgAspect = sw / sh, trimAspect = slot.w / slot.h;
   const bleedAspect = (slot.w + 6) / (slot.h + 6);
 
@@ -254,7 +282,13 @@ function makeSlotCanvas(slot){
   cw /= a.zoom; ch /= a.zoom;
   const cx = sx + (sw - cw) / 2 + (a.x / 100) * Math.max(0, sw - cw) / 2;
   const cy = sy + (sh - ch) / 2 + (a.y / 100) * Math.max(0, sh - ch) / 2;
-  ctx.drawImage(img, cx, cy, cw, ch, 0, 0, W, H);
+  if (a.region?.flipHalves){
+    // 面付け順（P3|P2）を読み順（P2|P3）に並べ替える
+    ctx.drawImage(img, cx + cw/2, cy, cw/2, ch, 0, 0, W/2, H);
+    ctx.drawImage(img, cx, cy, cw/2, ch, W/2, 0, W/2, H);
+  } else {
+    ctx.drawImage(img, cx, cy, cw, ch, 0, 0, W, H);
+  }
 
   if (slot.circle){
     // 中心穴とハブリング
@@ -274,7 +308,7 @@ function buildSlotUI(){
   for (const slot of SLOTS){
     const div = document.createElement('div'); div.className = 'slot';
     div.innerHTML = `
-      <div class="head"><span class="name">${slot.label}</span><span class="size">${slot.w}×${slot.h}mm</span></div>
+      <div class="head"><span class="name">${slot.label}</span></div>
       <select data-slot="${slot.id}" class="fileSel"><option value="">（未割り当て）</option></select>
       <div class="adj">
         <div><label>拡大</label><input type="range" min="100" max="160" value="100" data-adj="zoom" data-slot="${slot.id}"></div>
@@ -284,7 +318,7 @@ function buildSlotUI(){
     wrap.appendChild(div);
   }
   wrap.querySelectorAll('.fileSel').forEach(sel => {
-    sel.addEventListener('change', () => { assign[sel.dataset.slot].fileId = sel.value; refresh(); });
+    sel.addEventListener('change', () => { assign[sel.dataset.slot].fileId = sel.value; assign[sel.dataset.slot].region = null; refresh(); });
   });
   let timer = null;
   wrap.querySelectorAll('input[type=range]').forEach(r => {
@@ -309,6 +343,17 @@ function syncSlotUI(){
 }
 function autoAssign(){
   for (const f of files){
+    const sheet = SHEET_RULES.find(r => r.re.test(f.name));
+    if (sheet){
+      for (const [slotId, region] of sheet.targets){
+        if (!assign[slotId].fileId){
+          assign[slotId].fileId = f.id;
+          assign[slotId].region = region;
+        }
+      }
+      continue;
+    }
+    if (/cap[-_ ]?ura|silk[-_ ]?label.*版/i.test(f.name)) continue; // 帯裏面・盤面の版は使わない
     for (const [slotId, re] of NAME_RULES){
       if (re.test(f.name)){
         if (!assign[slotId].fileId) assign[slotId].fileId = f.id;
@@ -446,7 +491,7 @@ function makeShareUrl(){
     if (!a.fileId) continue;
     const f = files.find(x => x.id === a.fileId);
     if (!f || f.source !== 'drive'){ nonDrive++; continue; }
-    slots[s.id] = { id:f.id, name:f.name, zoom:a.zoom, x:a.x, y:a.y };
+    slots[s.id] = { id:f.id, name:f.name, zoom:a.zoom, x:a.x, y:a.y, region:a.region || null };
   }
   if (!Object.keys(slots).length){
     setStatus('<span class="warn">共有できるDrive画像が割り当てられていません。先にDriveフォルダを読み込んでください。</span>');
@@ -467,7 +512,7 @@ function applySharedConfig(cfg){
     const c = cfg.slots?.[s.id];
     if (c){
       files.push({ id:c.id, name:c.name || s.label, source:'drive', url:driveThumb(c.id) });
-      assign[s.id] = { fileId:c.id, zoom:c.zoom || 1, x:c.x || 0, y:c.y || 0, trim:'auto' };
+      assign[s.id] = { fileId:c.id, zoom:c.zoom || 1, x:c.x || 0, y:c.y || 0, trim:'auto', region:c.region || null };
     } else {
       assign[s.id] = { fileId:'', zoom:1, x:0, y:0, trim:'auto' };
     }
@@ -593,10 +638,10 @@ function init3D(){
   const obiBackMat  = slotMaterial('obiBack', 0, 1, { transparent:true });
   const obiSpineMat = new THREE.MeshStandardMaterial({ color:0xf2f2f2, roughness:.6, transparent:true });
   obiMats.push(obiFrontMat, obiBackMat, obiSpineMat);
-  const obiF = new THREE.Mesh(new THREE.PlaneGeometry(.36, H + .006), obiFrontMat);
-  obiF.position.set(-W/2 + .20, 0, D/2 + .004); obiGroup.add(obiF);
-  const obiB = new THREE.Mesh(new THREE.PlaneGeometry(.36, H + .006), obiBackMat);
-  obiB.position.set(-W/2 + .20, 0, -D/2 - .004); obiB.rotation.y = Math.PI; obiGroup.add(obiB);
+  const obiF = new THREE.Mesh(new THREE.PlaneGeometry(.35, H + .006), obiFrontMat);
+  obiF.position.set(-W/2 + .185, 0, D/2 + .004); obiGroup.add(obiF);
+  const obiB = new THREE.Mesh(new THREE.PlaneGeometry(.23, H + .006), obiBackMat);
+  obiB.position.set(-W/2 + .125, 0, -D/2 - .004); obiB.rotation.y = Math.PI; obiGroup.add(obiB);
   const obiS = new THREE.Mesh(new THREE.PlaneGeometry(D + .008, H + .006), obiSpineMat);
   obiS.position.set(-W/2 - .004, 0, 0); obiS.rotation.y = -Math.PI/2; obiGroup.add(obiS);
 
