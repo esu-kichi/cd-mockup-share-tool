@@ -400,11 +400,17 @@ function regionForSheet(kind, slotId, det, fileName){
   if (kind === 'inlayBack' || kind === 'inlayFront' || kind === 'silkLabel')
     return rect(x0, x1);
   if (kind === 'capOmote'){
-    const folds = det.vx.map(l => l.p).filter(p => p > x0 + 0.03 && p < x1 - 0.02);
-    const near = t => folds.length
-      ? folds.reduce((a,b) => Math.abs(b-t) < Math.abs(a-t) ? b : a) : t;
-    const foldBack = near(x0 + (x1 - x0) * 0.73);   // 背|裏の折り
-    return slotId === 'obiBack' ? rect(foldBack, x1) : rect(x0, foldBack);
+    // 折り目トンボ: 内側の線のうち最外2本が 表|背 と 背|裏 の折り（中央はセンターマーク）
+    const folds = det.vx.map(l => l.p).filter(p => p > x0 + 0.03 && p < x1 - 0.02).sort((a,b) => a-b);
+    let fold1, fold2;
+    if (folds.length >= 2){ fold1 = folds[0]; fold2 = folds[folds.length - 1]; }
+    else if (folds.length === 1){ fold1 = folds[0]; fold2 = x0 + (x1 - x0) * 0.73; }
+    else { fold1 = x0 + (x1 - x0) * 0.54; fold2 = x0 + (x1 - x0) * 0.73; }
+    const mm = dx => dx / (y1 - y0) * (det.aspect || 1) * 120;  // 帯の高さ120mm基準
+    det.obi = {
+      frontMm: mm(fold1 - x0), spineMm: mm(fold2 - fold1), backMm: mm(x1 - fold2),
+    };
+    return slotId === 'obiBack' ? rect(fold2, x1) : rect(x0, fold2);
   }
   if (kind === 'jacketOmote' || kind === 'jacketUra'){
     // ページ境界線（近接線は統合、仕上がり端近くの折り線は除く）
@@ -455,12 +461,16 @@ function regionForSheet(kind, slotId, det, fileName){
 
 /* ---------- トリミングしてキャンバス化 ---------- */
 function makeSlotCanvas(slot){
-  const W = 1024, H = Math.round(1024 * slot.h / slot.w);
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const ctx = cv.getContext('2d');
   const a = assign[slot.id];
   const file = files.find(f => f.id === a.fileId);
   const loaded = file ? imgCache.get(file.url) : null;
+  let W = 1024, H = Math.round(1024 * slot.h / slot.w);
+  if (a.sheetKind === 'capOmote' && a.region && loaded?.img){
+    const aspect = (a.region.w * loaded.img.naturalWidth) / (a.region.h * loaded.img.naturalHeight);
+    H = Math.round(W / aspect);
+  }
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
 
   if (!loaded || !loaded.cors){
     // プレースホルダ（未割り当て or CORS不可で3Dに貼れない場合）
@@ -483,7 +493,8 @@ function makeSlotCanvas(slot){
     sx = a.region.x * sw; sy = a.region.y * sh;
     sw = a.region.w * img.naturalWidth; sh = a.region.h * img.naturalHeight;
   }
-  const imgAspect = sw / sh, trimAspect = slot.w / slot.h;
+  const imgAspect = sw / sh;
+  const trimAspect = (a.sheetKind === 'capOmote' && a.region) ? imgAspect : slot.w / slot.h;
   const bleedAspect = (slot.w + 6) / (slot.h + 6);
 
   if (a.trim === 'auto' && !a.region?.trim && Math.abs(imgAspect - bleedAspect) / bleedAspect < 0.02){
@@ -618,15 +629,17 @@ async function refresh(){
     const region = regionForSheet(a.sheetKind, slot.id, det, file.name);
     if (region === 'none'){ a.fileId = ''; a.region = null; a.sheetKind = null; continue; }
     if (region) a.region = region;
+    if (det?.obi) obiLayout = det.obi;
     if (!noted.has(file.id)){
       noted.add(file.id);
       detectionNotes.push(det
-        ? `${file.name}: トンボ検出${det.cols ? `（歌詞カード ${det.cols}列×${det.rows}行）` : ''}`
+        ? `${file.name}: トンボ検出${det.cols ? `（歌詞カード ${det.cols}列×${det.rows}行）` : ''}${det.obi ? `（帯 表${Math.round(det.obi.frontMm)}/背${Math.round(det.obi.spineMm)}/裏${Math.round(det.obi.backMm)}mm）` : ''}`
         : `${file.name}: トンボ未検出（固定位置で切り抜き）`);
     }
   }
   for (const slot of SLOTS) makeSlotCanvas(slot);
   render2D();
+  applyObiLayout();
   update3DTextures();
   syncSlotUI();
 }
@@ -763,6 +776,21 @@ function applySharedConfig(cfg){
 
 /* ---------- 3D ---------- */
 let renderer, scene, camera, controls, lidGroup, obiGroup, discGroup;
+let obiPlanes = null, obiLayout = { frontMm:30, spineMm:10.6, backMm:15 };
+function applyObiLayout(){
+  if (!obiPlanes) return;
+  const W = 1.42, H = 1.25, D = .105;
+  const { frontMm, spineMm, backMm } = obiLayout;
+  const fw = frontMm / 100, bw = backMm / 100;
+  obiPlanes.front.scale.set(fw, H + .006, 1);
+  obiPlanes.front.position.set(-W/2 + fw/2, 0, D/2 + .004);
+  obiPlanes.back.scale.set(bw, H + .006, 1);
+  obiPlanes.back.position.set(-W/2 + bw/2, 0, -D/2 - .004);
+  obiPlanes.spine.scale.set(D + .008, H + .006, 1);
+  const entries = matMap['obiFront'] || [];
+  if (entries[0]){ entries[0].offsetX = 0; entries[0].repeatX = frontMm / (frontMm + spineMm); }
+  if (entries[1]){ entries[1].offsetX = frontMm / (frontMm + spineMm); entries[1].repeatX = spineMm / (frontMm + spineMm); }
+}
 let openAmount = 0, targetOpen = 0, sceneReady = false;
 const matMap = {};   // slotId -> [{mat, offsetX, repeatX}]
 const obiMats = [];
@@ -882,12 +910,14 @@ function init3D(){
   const obiBackMat  = slotMaterial('obiBack', 0, 1, { transparent:true });
   const obiSpineMat = slotMaterial('obiFront', 29/39, 10/39, { transparent:true });
   obiMats.push(obiFrontMat, obiBackMat, obiSpineMat);
-  const obiF = new THREE.Mesh(new THREE.PlaneGeometry(.29, H + .006), obiFrontMat);
-  obiF.position.set(-W/2 + .145, 0, D/2 + .004); obiGroup.add(obiF);
-  const obiB = new THREE.Mesh(new THREE.PlaneGeometry(.15, H + .006), obiBackMat);
-  obiB.position.set(-W/2 + .075, 0, -D/2 - .004); obiB.rotation.y = Math.PI; obiGroup.add(obiB);
-  const obiS = new THREE.Mesh(new THREE.PlaneGeometry(D + .008, H + .006), obiSpineMat);
+  const obiF = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), obiFrontMat);
+  obiGroup.add(obiF);
+  const obiB = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), obiBackMat);
+  obiB.rotation.y = Math.PI; obiGroup.add(obiB);
+  const obiS = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), obiSpineMat);
   obiS.position.set(-W/2 - .004, 0, 0); obiS.rotation.y = -Math.PI/2; obiGroup.add(obiS);
+  obiPlanes = { front:obiF, back:obiB, spine:obiS };
+  applyObiLayout();
 
   const resize = () => {
     const w = stage.clientWidth, h = stage.clientHeight;
