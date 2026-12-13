@@ -592,13 +592,19 @@ function regionForSheet(kind, slotId, det, fileName){
         bx = [0,1,2,3,4].map(i => x0 + (x1 - x0) * i / 4);
       }
     }
-    else if (pagesHint === 4 || pagesHint === 8) by = [y0, y1];
+    else if (pagesHint === 8 || det.aspect > 2.6){
+      // 8P塗りつぶし実測: 見開き x.074-.4947 / .5051-.926、y.2087-.7913
+      bx = [.0740, .2844, .4947, .7156, .9260];
+      by = [.2087, .7913];
+    }
+    else if (pagesHint === 4) by = [y0, y1];
     const cols = bx.length - 1, rows = Math.max(1, by.length - 1);
     det.cols = cols; det.rows = rows;
     // トンボ線そのものを切り取らないよう内側へ僅かに寄せる
     const IX = .0008, IY = .0012;
     const cell = (c0, c1 = c0 + 1, extra = {}) =>
-      rect(bx[c0] + IX, bx[c1] - IX, by[0] + IY, (by[1] ?? y1) - IY, extra);
+      rect((c0 === 2 && bx[2] === .4947 ? .5051 : bx[c0]) + IX, bx[c1] - IX,
+           by[0] + IY, (by[1] ?? y1) - IY, extra);
     const cellRC = (c, r) => by.length === 4
       ? rect((c === 2 ? .5051 : bx[c]) + IX, bx[c+1] - IX, by[r ? 2 : 0] + IY, by[r ? 3 : 1] - IY)
       : rect(bx[c] + IX, bx[c+1] - IX, by[r] + IY, (by[r+1] ?? y1) - IY);
@@ -1656,6 +1662,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1148</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1152</div>
 </body>
 </html>
