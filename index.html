@@ -87,6 +87,13 @@
       <h2>1. 画像を読み込む</h2>
       <label class="f" for="titleInput">タイトル（共有先に表示）</label>
       <input type="text" id="titleInput" value="CDモックアップ確認">
+      <label class="f" for="pageCount">歌詞カードのページ数</label>
+      <select id="pageCount" style="width:auto">
+        <option value="0">自動判定</option><option value="2">2P</option>
+        <option value="4">4P</option><option value="6">6P（巻き折り）</option>
+        <option value="8">8P</option><option value="12">12P</option>
+        <option value="16">16P</option>
+      </select>
       <label class="f" for="folderUrl">Google Drive フォルダURL（「リンクを知っている全員」で共有）</label>
       <input type="text" id="folderUrl" placeholder="https://drive.google.com/drive/folders/…">
       <label class="f" for="apiKey">Drive APIキー（このブラウザにだけ保存）</label>
@@ -1148,6 +1155,9 @@ async function refresh(){
       det = { vx:[], hy:[], trim:{x0:.074,x1:.926,y0:.129,y1:.871},
               aspect: loaded.img.naturalWidth / loaded.img.naturalHeight };
     let effName = file.name;
+    const pc = parseInt($('pageCount')?.value || '0', 10);
+    if (pc && (a.sheetKind === 'jacketOmote' || a.sheetKind === 'jacketUra'))
+      effName = `p${pc}-` + file.name;
     if ((a.sheetKind === 'jacketOmote' || a.sheetKind === 'jacketUra') &&
         det && det.aspect > 1.65 && det.aspect < 1.85 && !/p\d+/i.test(file.name)){
       // 12Pは上段の半分が空白
@@ -1311,7 +1321,7 @@ function makeShareUrl(){
     .filter(f => f && f.source === 'drive')
     .map(f => idxOf(f.id));
   const updated = files.filter(f => f.modified).map(f => f.modified).sort().pop() || null;
-  const pg = Math.max(0, ...files.map(f => parseInt(f.name.match(/p(\d+)-jacket/i)?.[1] || '0', 10)));
+  const pg = parseInt($('pageCount')?.value || '0', 10) || Math.max(0, ...files.map(f => parseInt(f.name.match(/p(\d+)-jacket/i)?.[1] || '0', 10)));
   const cfg = { v:2, pg, t:$('titleInput').value.trim() || 'CDモックアップ確認',
     ids, s:slots, p:plates, m:$('discMode')?.value || 'plate',
     u:updated ? Math.floor(new Date(updated).getTime() / 1000) : null };
@@ -1634,6 +1644,10 @@ function wireEvents(){
     $('lightCycle').textContent = '光源：' + label;
   });
   $('discMode').addEventListener('change', () => refresh());
+  $('pageCount').addEventListener('change', async () => {
+    for (const s of SLOTS){ assign[s.id].fileId = ''; assign[s.id].region = null; assign[s.id].sheetKind = null; }
+    autoAssign(); await refresh();
+  });
   $('zoom2d').addEventListener('input', () => render2D());
   $('view2d').addEventListener('wheel', e => {
     if (!e.ctrlKey && !e.metaKey) return;
@@ -1696,6 +1710,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1234</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1233</div>
 </body>
 </html>
