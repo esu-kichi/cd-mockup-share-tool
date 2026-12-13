@@ -287,8 +287,8 @@ function inferFile(name, width, height, isFree){
   if (isJacket && ura)   return sheet('jacketUra');
   if (isJacket && ratio && ratio > 2.4)
     return sheet(isFree('front') ? 'jacketOmote' : 'jacketUra');
-  if (has('バックインレイ裏')) return sheet('inlayBack');
-  if (has('バックインレイ表')) return sheet('inlayFront');
+  if (has('バックインレイ裏')) return sheet('inlayFront');
+  if (has('バックインレイ表')) return sheet('inlayBack');
   if (isBack && omote) return sheet('inlayBack');
   if (isBack && ura)   return sheet('inlayFront');
   if (isCap && (omote || !ura)) return sheet('capOmote');
@@ -1670,6 +1670,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1157</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1222</div>
 </body>
 </html>
