@@ -231,7 +231,15 @@ function inferFile(name, width, height, isFree){
   const has = (...words) => words.some(w => c.includes(w));
   const ratio = (width && height) ? width / height : null;
   const one = slot => ({ targets:[[slot, null]] });
-  const sheet = key => ({ targets: REGIONS[key].map(([slot, region]) => [slot, region, key]) });
+  const sheet = key => {
+    const targets = REGIONS[key].map(([slot, region]) => [slot, region, key]);
+    const pages = parseInt(n.match(/p(\d+)/)?.[1] || '0', 10);
+    if ((key === 'jacketOmote' || key === 'jacketUra') && (pages > 8 || (ratio && ratio < 2.2))){
+      const extra = key === 'jacketOmote' ? ['p89','p1213'] : ['p1011','p1415'];
+      for (const slot of extra) targets.push([slot, null, key]);
+    }
+    return { targets };
+  };
 
   const plateMatch = n.match(/版\s*(\d)/) || (has('plate') ? [null, '1'] : null);
   if (plateMatch) return { plate: parseInt(plateMatch[1], 10) };
@@ -1487,6 +1495,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1059</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1101</div>
 </body>
 </html>
