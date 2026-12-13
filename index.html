@@ -254,6 +254,10 @@ function inferFile(name, width, height, isFree){
   const one = slot => ({ targets:[[slot, null]] });
   const sheet = key => {
     let targets = REGIONS[key].map(([slot, region]) => [slot, region, key]);
+    const pages0 = parseInt(document.getElementById('pageCount')?.value || '0', 10) ||
+      parseInt(n.match(/p(\d+)/)?.[1] || '0', 10);
+    if (pages0 && pages0 <= 4)
+      targets = targets.filter(([slot]) => !['p45','p67'].includes(slot));
     if (key === 'jacketUra' && ratio && ratio > 1.65 && ratio < 1.85)
       targets = targets.filter(([slot]) => slot !== 'p67' && slot !== 'p23');
     if (key === 'jacketOmote' && ratio && ratio > 1.65 && ratio < 1.85 &&
@@ -1792,6 +1796,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1316</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1317</div>
 </body>
 </html>
