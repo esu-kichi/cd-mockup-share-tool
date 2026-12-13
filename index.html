@@ -193,6 +193,7 @@ const SLOTS = [
   { id:'disc',        label:'盤面',             w:120, h:120, circle:true },
   { id:'p23',         label:'ブックレット p2-3', w:240, h:120 },
   { id:'p45',         label:'ブックレット p4-5', w:240, h:120 },
+  { id:'p67',         label:'ブックレット p6-7', w:240, h:120 },
 ];
 const slotById = Object.fromEntries(SLOTS.map(s => [s.id, s]));
 
@@ -205,6 +206,7 @@ const REGIONS = {
   ],
   jacketUra: [
     ['p23', {x:.2845, y:.194, w:.431, h:.612, flipHalves:true}],
+    ['p67', {x:.069, y:.194, w:.862, h:.612, parts:[{x:.069,y:.194,w:.2155,h:.612},{x:.7155,y:.194,w:.2155,h:.612}]}],
   ],
   inlayBack:  [['inlayBack',  {x:.237, y:.204, w:.526, h:.591}]],
   inlayFront: [['inlayFront', {x:.237, y:.204, w:.526, h:.591}]],
@@ -522,6 +524,8 @@ function regionForSheet(kind, slotId, det, fileName){
       return 'none';
     }
     if (slotId === 'p23' && (pages === 0 || pages <= 8)) return cell(1, 3, { flipHalves:true });
+    if (slotId === 'p67' && cols >= 4 && (pages === 0 || pages <= 8))
+      return { ...cell(0, 4), parts:[cell(0), cell(3)] };
     return 'none';
   }
   return null;
@@ -590,6 +594,12 @@ function makeSlotCanvas(slot){
       }
       ctx.drawImage(pimg, psx, psy, psw, psh, 0, 0, W, H);
     }
+  } else if (a.region?.parts){
+    // 離れた2ページ（P6とP7）を読み順の見開きに合成
+    a.region.parts.forEach((part, i) => {
+      ctx.drawImage(img, part.x*img.naturalWidth, part.y*img.naturalHeight,
+        part.w*img.naturalWidth, part.h*img.naturalHeight, i*W/2, 0, W/2, H);
+    });
   } else if (a.region?.flipHalves){
     // 面付け順（P3|P2）を読み順（P2|P3）に並べ替える
     ctx.drawImage(img, cx + cw/2, cy, cw/2, ch, 0, 0, W/2, H);
@@ -723,6 +733,7 @@ const BOOK_PAGES = [
   { label:'表紙', left:null, right:['front',0,1] },
   { label:'p2-3', left:['p23',0,.5], right:['p23',.5,.5] },
   { label:'p4-5', left:['p45',0,.5], right:['p45',.5,.5] },
+  { label:'p6-7', left:['p67',0,.5], right:['p67',.5,.5] },
   { label:'裏表紙', left:['bookletBack',0,1], right:null },
 ];
 function bookTexture(spec){
