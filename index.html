@@ -566,7 +566,7 @@ function regionForSheet(kind, slotId, det, fileName){
   const rect = (ax, bx, ay = y0, by = y1, extra = {}) =>
     ({ x:ax, y:ay, w:bx-ax, h:by-ay, trim:true, ...extra });
   if (kind === 'silkLabel' && det && det.aspect < .695)
-    return { x:.238, y:.452, w:.524, h:.357, trim:true };
+    return { x:.213, y:.352, w:.574, h:.392, trim:true };
   if (kind === 'silkLabel' && det && det.aspect < 1)
     return { x:.2232, y:.3044, w:.5528, h:.3912, trim:true };
   if (kind === 'silkLabel'){
@@ -1849,6 +1849,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1400</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1403</div>
 </body>
 </html>
