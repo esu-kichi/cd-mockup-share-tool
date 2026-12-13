@@ -793,7 +793,7 @@ function applyObiLayout(){
   obiPlanes.front.position.set(-W/2 + fw/2, 0, D/2 + .003);
   obiPlanes.back.scale.set(bw, obiH, 1);
   obiPlanes.back.position.set(-W/2 + bw/2, 0, -D/2 - .003);
-  obiPlanes.spine.scale.set(D + .006, obiH, 1);
+  obiPlanes.spine.scale.set(spineMm / 100, obiH, 1);
   const entries = matMap['obiFront'] || [];
   if (entries[0]){ entries[0].offsetX = spineMm / (frontMm + spineMm); entries[0].repeatX = frontMm / (frontMm + spineMm); }
   if (entries[1]){ entries[1].offsetX = 0; entries[1].repeatX = spineMm / (frontMm + spineMm); }
@@ -881,7 +881,7 @@ function init3D(){
   tray.position.z = -D/2 + .022; caseGroup.add(tray);
 
   /* 盤面 */
-  discGroup = new THREE.Group(); discGroup.position.set(.025, 0, -D/2 + .032); caseGroup.add(discGroup);
+  discGroup = new THREE.Group(); discGroup.position.set(.03, 0, -D/2 + .032); caseGroup.add(discGroup);
   const silver = new THREE.MeshStandardMaterial({ color:0xd8d8de, roughness:.3, metalness:.7 });
   const discMat = slotMaterial('disc', 0, 1, { roughness:.3, transparent:true, alphaTest:.02 });
   const discBody = new THREE.Mesh(
@@ -890,13 +890,6 @@ function init3D(){
   const discFace = new THREE.Mesh(new THREE.CircleGeometry(.60, 72), discMat);
   discFace.position.z = .007; discGroup.add(discFace);
   // 中心は透明（何も置かない）
-
-  /* ヒンジ（左端の筒） */
-  for (const hy of [-.42, 0, .42]){
-    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, .22, 20), plasticEdge);
-    hinge.position.set(-W/2 - .01, hy, 0);
-    caseGroup.add(hinge);
-  }
 
   /* 前面の蓋（左端ヒンジ）＋ブックレット */
   lidGroup = new THREE.Group(); lidGroup.position.set(-W/2, 0, 0); caseGroup.add(lidGroup);
@@ -931,8 +924,6 @@ function init3D(){
   };
   wall(W, .03, D, 0,  H/2 - .015, 0); wall(W, .03, D, 0, -H/2 + .015, 0);
   wall(.03, H, D, W/2 - .015, 0, 0);
-  for (let i = 0; i < 5; i++)
-    wall(.012, H - .1, .012, -W/2 + .03 + i * .022, 0, D/2 - .01);
 
   /* 帯（開けるとフェードアウト） */
   obiGroup = new THREE.Group(); caseGroup.add(obiGroup);
@@ -954,6 +945,26 @@ function init3D(){
     renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   };
   new ResizeObserver(resize).observe(stage); resize();
+
+  let downPos = null;
+  renderer.domElement.addEventListener('pointerdown', e => { downPos = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!downPos) return;
+    const moved = Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]);
+    downPos = null;
+    if (moved > 6) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    const mouse = new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(mouse, camera);
+    if (ray.intersectObject(caseGroup, true).length){
+      targetOpen = targetOpen > .5 ? 0 : 1;
+      $('toggleOpen').textContent = targetOpen ? 'ケースを閉じる' : 'ケースを開く';
+      $('openRange').value = targetOpen * 100;
+    }
+  });
 
   sceneReady = true;
   renderer.setAnimationLoop(() => {
