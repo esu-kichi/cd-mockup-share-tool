@@ -938,7 +938,7 @@ function bookTexture(spec){
 function bookPages(){
   const singles = [2,3,4,5,6,7,8,9,10,11,12,13,14,15]
     .filter(p => assign[`p${p}`]?.fileId);
-  if (singles.length >= 2 && !assign.p23?.fileId){
+  if (singles.length >= 2 && !assign.p23?.fileId && !(assign.p2?.fileId && assign.p10?.fileId)){
     const pages = [BOOK_PAGES[0]];
     for (let p = 2; p <= 14; p += 2){
       if (assign[`p${p}`]?.fileId && assign[`p${p+1}`]?.fileId)
@@ -1710,6 +1710,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1233</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1236</div>
 </body>
 </html>
