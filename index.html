@@ -999,6 +999,7 @@ function render2D(){
   const grid = $('grid2d'); grid.innerHTML = '';
   for (const slot of SLOTS){
     if (slot.id === 'obiBack') continue;
+    if (!assign[slot.id]?.fileId) continue;
     if (slot.id === 'obiFront'){
       // 帯表面は分割せず、裏+背+表の一体ストリップで表示
       const zoom = ($('zoom2d')?.value || 100) / 100;
@@ -1599,6 +1600,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1116</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1117</div>
 </body>
 </html>
