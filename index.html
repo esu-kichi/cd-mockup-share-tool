@@ -195,7 +195,7 @@ const REGIONS = {
     ['obiFront', {x:.5071, y:.210, w:.0862, h:.580}],
     ['obiBack',  {x:.4062, y:.210, w:.1009, h:.580}],
   ],
-  silkLabel: [['disc', {x:.209, y:.294, w:.582, h:.412}]],
+  silkLabel: [['disc', {x:.2233, y:.3044, w:.5525, h:.3908}]],
 };
 
 /* 名前（と分かる場合は縦横比）から割り当て先を類推する */
@@ -404,7 +404,15 @@ function regionForSheet(kind, slotId, det, fileName){
   const { x0, x1, y0, y1 } = det.trim;
   const rect = (ax, bx, ay = y0, by = y1, extra = {}) =>
     ({ x:ax, y:ay, w:bx-ax, h:by-ay, trim:true, ...extra });
-  if (kind === 'inlayBack' || kind === 'inlayFront' || kind === 'silkLabel')
+  if (kind === 'silkLabel'){
+    const aspect = det.aspect || 1;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const sideH = Math.min((x1 - x0) * aspect, y1 - y0);
+    const sideW = sideH / aspect;
+    det.discCenter = { x:cx, y:cy };
+    return { x:cx - sideW/2, y:cy - sideH/2, w:sideW, h:sideH, trim:true };
+  }
+  if (kind === 'inlayBack' || kind === 'inlayFront')
     return rect(x0, x1);
   if (kind === 'capOmote'){
     // 折り目トンボ: 内側の線のうち最外2本が 表|背 と 背|裏 の折り（中央はセンターマーク）
@@ -916,6 +924,15 @@ function init3D(){
   rib(W - .06, .014, W/2,  H/2 - .045); rib(W - .06, .014, W/2, -H/2 + .045);
   rib(.014, H - .06, W - .045, 0);
   for (const ty of [-.38, .38]) rib(.07, .02, W - .075, ty);
+
+  /* 中心ハブの歯（透明） */
+  for (let i = 0; i < 12; i++){
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(.014, .04, .016), plasticEdge);
+    const ang = i / 12 * Math.PI * 2;
+    tooth.position.set(.03 + Math.cos(ang) * .082, Math.sin(ang) * .082, -D/2 + .030);
+    tooth.rotation.z = ang + Math.PI/2;
+    caseGroup.add(tooth);
+  }
 
   /* トレイの壁と背のリブ */
   const wall = (w, h, d, x, y, z) => {
