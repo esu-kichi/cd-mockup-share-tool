@@ -785,10 +785,10 @@ function makeSlotCanvas(slot){
   if (slot.circle && ctx.createConicGradient){
     // オーロラの照り
     const sheen = ctx.createConicGradient(.6, W/2, H/2);
-    for (const [o,c] of [[0,'rgba(255,60,180,.55)'],[.18,'rgba(50,180,255,.55)'],
-      [.36,'rgba(70,255,160,.48)'],[.54,'rgba(255,215,70,.5)'],
-      [.72,'rgba(160,95,255,.55)'],[.9,'rgba(255,105,160,.52)'],
-      [1,'rgba(255,60,180,.55)']])
+    for (const [o,c] of [[0,'rgba(255,60,180,.30)'],[.18,'rgba(50,180,255,.30)'],
+      [.36,'rgba(70,255,160,.26)'],[.54,'rgba(255,215,70,.27)'],
+      [.72,'rgba(160,95,255,.30)'],[.9,'rgba(255,105,160,.28)'],
+      [1,'rgba(255,60,180,.30)']])
       sheen.addColorStop(o, c);
     const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
     const lctx = layer.getContext('2d');
@@ -1656,6 +1656,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1147</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1148</div>
 </body>
 </html>
