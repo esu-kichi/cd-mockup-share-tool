@@ -49,7 +49,7 @@
   .controls3d{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px}
   .controls3d .grp{display:flex;gap:8px;align-items:center}
   .controls3d input[type=range]{width:170px}
-  .grid2d{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:16px;align-items:start}
+  .grid2d{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
   .card2d{text-align:center;min-width:0}
   .card2d .cap{font-size:12px;color:var(--muted);margin-top:6px}
   .frame{position:relative;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(20,20,30,.10)}
@@ -157,6 +157,9 @@
         </div>
       </div>
       <div id="view2d" class="hidden">
+        <div class="controls3d" style="margin:0 0 12px">
+          <label>ズーム <input type="range" id="zoom2d" min="50" max="220" value="100"></label>
+        </div>
         <div class="grid2d" id="grid2d"></div>
       </div>
       <div id="viewBooklet" class="hidden">
@@ -792,10 +795,12 @@ function render2D(){
     const loaded = file ? imgCache.get(file.url) : null;
     const src = (loaded && loaded.cors) ? slotCanvas[slot.id].toDataURL('image/jpeg', .9)
               : (file ? file.url : slotCanvas[slot.id].toDataURL('image/jpeg', .9));
-    const maxW = slot.w >= 200 ? 420 : (slot.w < 60 ? 110 : 260);
+    const zoom = ($('zoom2d')?.value || 100) / 100;
+    const cardH = Math.round(300 * zoom);
+    const cardW = Math.round(cardH * slot.w / slot.h);
     const card = document.createElement('div'); card.className = 'card2d';
     card.innerHTML = `
-      <div class="frame ${slot.circle ? 'disc' : ''}" style="width:min(${maxW}px,100%);aspect-ratio:${slot.w}/${slot.h}">
+      <div class="frame ${slot.circle ? 'disc' : ''}" style="width:min(${cardW}px,100%);height:${cardH}px">
         <img src="${src}" alt="${slot.label}">
         ${slot.circle ? '<div class="hub"></div><div class="hole"></div>' : ''}
       </div>
@@ -1228,6 +1233,7 @@ function wireEvents(){
     $('lightCycle').textContent = '光源：' + label;
   });
   $('discMode').addEventListener('change', () => refresh());
+  $('zoom2d').addEventListener('input', () => render2D());
   $('toggleOpen').addEventListener('click', () => {
     targetOpen = targetOpen > .5 ? 0 : 1;
     $('toggleOpen').textContent = targetOpen ? 'ケースを閉じる' : 'ケースを開く';
@@ -1236,11 +1242,17 @@ function wireEvents(){
     camera.position.set(1.7, .95, 2.9); controls.target.set(0, 0, 0);
   });
   $('snapshot').addEventListener('click', () => {
+    const stage = $('stage3d');
+    const prevRatio = renderer.getPixelRatio();
+    renderer.setPixelRatio(3);
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
     renderer.render(scene, camera);
     renderer.domElement.toBlob(blob => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'cd-mockup.png'; a.click();
       URL.revokeObjectURL(a.href);
+      renderer.setPixelRatio(prevRatio);
+      renderer.setSize(stage.clientWidth, stage.clientHeight);
     });
   });
   $('editToggle').addEventListener('click', () => {
