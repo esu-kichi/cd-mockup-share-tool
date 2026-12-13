@@ -780,7 +780,7 @@ function makeSlotCanvas(slot){
   cw /= a.zoom; ch /= a.zoom;
   const cx = sx + (sw - cw) / 2 + (a.x / 100) * Math.max(0, sw - cw) / 2;
   const cy = sy + (sh - ch) / 2 + (a.y / 100) * Math.max(0, sh - ch) / 2;
-  if (slot.circle && a.plates?.length && $('discMode')?.value !== 'normal'){
+  if (slot.circle && a.plates?.some(pid => files.some(f => f.id === pid)) && $('discMode')?.value !== 'normal'){
     // 版を重ねる（白地版は乗算、黒地版はスクリーン）
     for (const pid of a.plates){
       const pf = files.find(f => f.id === pid);
@@ -808,7 +808,7 @@ function makeSlotCanvas(slot){
     ctx.drawImage(img, cx, cy, cw, ch, 0, 0, W, H);
   }
 
-  if (slot.circle && a.plates?.length && $('discMode')?.value !== 'normal'){
+  if (slot.circle && a.plates?.some(pid => files.some(f => f.id === pid)) && $('discMode')?.value !== 'normal'){
     // ラメ検出: 版内の輝点の多さで判定し、銀面にラメ粒子を足す
     let sparkle = 0, sampled = 0;
     for (const pid of a.plates){
@@ -1849,6 +1849,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1411</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1412</div>
 </body>
 </html>
