@@ -1074,10 +1074,29 @@ function renderBooklet(keepFlip = false){
 }
 function render2D(){
   const grid = $('grid2d'); grid.innerHTML = '';
+  const singles = ['p2','p3','p4','p5','p6','p7','p8','p9','p10','p11','p12','p13','p14','p15'];
+  const pairCard = (a, b, label) => {
+    if (!assign[a]?.fileId || !assign[b]?.fileId) return;
+    if ((assign[a].sheetKind && !assign[a].region) || (assign[b].sheetKind && !assign[b].region)) return;
+    const zoom = ($('zoom2d')?.value || 100) / 100;
+    const cardH = Math.round(300 * zoom);
+    const ca = slotCanvas[a], cb = slotCanvas[b];
+    const combined = document.createElement('canvas');
+    combined.width = ca.width + cb.width; combined.height = Math.max(ca.height, cb.height);
+    const cctx = combined.getContext('2d');
+    cctx.drawImage(ca, 0, 0); cctx.drawImage(cb, ca.width, 0);
+    const cardW = Math.round(cardH * combined.width / combined.height);
+    const card = document.createElement('div'); card.className = 'card2d';
+    card.innerHTML = `<div class="frame" style="width:min(${cardW}px,100%);height:${cardH}px">
+      <img src="${combined.toDataURL('image/jpeg', .9)}" alt="${label}"></div>
+      <div class="cap">${label}</div>`;
+    grid.appendChild(card);
+  };
   for (const slot of SLOTS){
     if (slot.id === 'obiBack') continue;
     if (!assign[slot.id]?.fileId) continue;
     if (assign[slot.id].sheetKind && !assign[slot.id].region) continue;
+    if (singles.includes(slot.id)) continue;
     if (slot.id === 'obiFront'){
       // 帯表面は分割せず、裏+背+表の一体ストリップで表示
       const zoom = ($('zoom2d')?.value || 100) / 100;
@@ -1133,6 +1152,9 @@ function render2D(){
       <div class="cap">${slot.label}${file ? '：' + esc(file.name) : '（未割り当て）'}</div>`;
     grid.appendChild(card);
   }
+  pairCard('p2','p3','ブックレット p2-3');
+  pairCard('p4','p5','ブックレット p4-5');
+  pairCard('p10','p11','ブックレット p10-11');
 }
 
 /* ---------- 全体リフレッシュ ---------- */
@@ -1710,6 +1732,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1236</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1240</div>
 </body>
 </html>
