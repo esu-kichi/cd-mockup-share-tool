@@ -775,10 +775,21 @@ function makeSlotCanvas(slot){
       [.72,'rgba(160,95,255,.55)'],[.9,'rgba(255,105,160,.52)'],
       [1,'rgba(255,60,180,.55)']])
       sheen.addColorStop(o, c);
+    const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
+    const lctx = layer.getContext('2d');
+    lctx.fillStyle = sheen; lctx.fillRect(0, 0, W, H);
+    const ring = lctx.createRadialGradient(W/2, H/2, W*.18, W/2, H/2, W*.5);
+    ring.addColorStop(0, 'rgba(0,0,0,0)');
+    ring.addColorStop(.55, 'rgba(0,0,0,.12)');
+    ring.addColorStop(.8, 'rgba(0,0,0,1)');
+    ring.addColorStop(.95, 'rgba(0,0,0,.55)');
+    ring.addColorStop(1, 'rgba(0,0,0,0)');
+    lctx.globalCompositeOperation = 'destination-in';
+    lctx.fillStyle = ring; lctx.fillRect(0, 0, W, H);
     ctx.save();
     ctx.globalCompositeOperation = 'overlay';
     ctx.beginPath(); ctx.arc(W/2, H/2, W/2, 0, Math.PI*2); ctx.clip();
-    ctx.fillStyle = sheen; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(layer, 0, 0);
     ctx.restore();
   }
   if (slot.circle){
@@ -1630,6 +1641,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1130</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1132</div>
 </body>
 </html>
