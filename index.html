@@ -754,7 +754,7 @@ function makeSlotCanvas(slot){
       ctx.restore();
     }
     const g = ctx.createConicGradient ? ctx.createConicGradient(0, W/2, H/2) : ctx.createLinearGradient(0,0,W,H);
-    for (const [o,c] of [[0,'#c9ccd8'],[.14,'#f2b8d8'],[.28,'#a8dcf2'],[.42,'#b8f2c8'],[.56,'#f2e2a8'],[.7,'#d8b8f2'],[.84,'#a8c8f2'],[1,'#c9ccd8']])
+    for (const [o,c] of [[0,'#b8bccb'],[.12,'#ff8fd0'],[.25,'#6fd2ff'],[.38,'#7dffb0'],[.5,'#ffe97a'],[.62,'#c58fff'],[.75,'#6fa8ff'],[.88,'#ff9fb8'],[1,'#b8bccb']])
       g.addColorStop(o, c);
     ctx.globalCompositeOperation = 'destination-over';
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -763,9 +763,10 @@ function makeSlotCanvas(slot){
   if (slot.circle && ctx.createConicGradient){
     // オーロラの照り
     const sheen = ctx.createConicGradient(.6, W/2, H/2);
-    for (const [o,c] of [[0,'rgba(255,120,200,.20)'],[.2,'rgba(120,200,255,.20)'],
-      [.4,'rgba(140,255,190,.16)'],[.6,'rgba(255,230,140,.18)'],
-      [.8,'rgba(190,140,255,.20)'],[1,'rgba(255,120,200,.20)']])
+    for (const [o,c] of [[0,'rgba(255,80,190,.38)'],[.18,'rgba(70,190,255,.38)'],
+      [.36,'rgba(90,255,170,.32)'],[.54,'rgba(255,220,90,.34)'],
+      [.72,'rgba(170,110,255,.38)'],[.9,'rgba(255,120,170,.36)'],
+      [1,'rgba(255,80,190,.38)']])
       sheen.addColorStop(o, c);
     ctx.save();
     ctx.globalCompositeOperation = 'overlay';
@@ -1403,7 +1404,7 @@ function init3D(){
   /* 盤面 */
   discGroup = new THREE.Group(); discGroup.position.set(.05, 0, -D/2 + .032); caseGroup.add(discGroup);
   const silver = new THREE.MeshPhysicalMaterial({ color:0xe8e8f0, roughness:.12, metalness:1, iridescence:1, iridescenceIOR:1.3, iridescenceThicknessRange:[120,900] });
-  const discMat = slotMaterial('disc', 0, 1, { roughness:.22, metalness:.35, transparent:true, alphaTest:.02 });
+  const discMat = slotMaterial('disc', 0, 1, { roughness:.14, metalness:.6, transparent:true, alphaTest:.02 });
   discMat.iridescence = 1; discMat.iridescenceIOR = 1.3; discMat.iridescenceThicknessRange = [120,900];
   const discBody = new THREE.Mesh(
     new THREE.RingGeometry(.075, .60, 72), silver);
@@ -1622,6 +1623,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1121</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1122</div>
 </body>
 </html>
