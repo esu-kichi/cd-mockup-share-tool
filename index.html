@@ -200,6 +200,10 @@ const SLOTS = [
   { id:'p1415',       label:'ブックレット p14-15', w:240, h:120 },
   { id:'p4',          label:'ブックレット p4', w:120, h:120 },
   { id:'p5',          label:'ブックレット p5', w:120, h:120 },
+  { id:'p2',          label:'ブックレット p2', w:120, h:120 },
+  { id:'p3',          label:'ブックレット p3', w:120, h:120 },
+  { id:'p10',         label:'ブックレット p10', w:120, h:120 },
+  { id:'p11',         label:'ブックレット p11', w:120, h:120 },
 ];
 const slotById = Object.fromEntries(SLOTS.map(s => [s.id, s]));
 
@@ -239,6 +243,8 @@ function inferFile(name, width, height, isFree){
     if ((key === 'jacketOmote' || key === 'jacketUra') && (pages > 8 || (ratio && ratio < 2.2))){
       const extra = pages === 6
         ? (key === 'jacketOmote' ? ['p5'] : ['p4'])
+        : pages === 12
+        ? (key === 'jacketOmote' ? ['p3','p67','p10'] : ['p2','p45','p89','p11'])
         : (key === 'jacketOmote' ? ['p89','p1213'] : ['p1011','p1415']);
       for (const slot of extra) targets.push([slot, null, key]);
     }
@@ -461,14 +467,14 @@ function detectTombo(img){
   else if (vx.length){ y0 = Math.max(...vx.map(l => l.topEnd)) + 0.014; y1 = Math.min(...vx.map(l => l.botStart)) - 0.014; }
   // センタートンボに対して非対称なら、短い側は誤検出として対称補完
   const centerY = hy.find(l => Math.abs(l.p - 0.5) < 0.01)?.p;
-  if (centerY != null && y0 < centerY && y1 > centerY){
+  if (centerY != null && y0 <= centerY + 0.02 && y1 > centerY){
     const d0 = centerY - y0, d1 = y1 - centerY;
     if (Math.abs(d0 - d1) > 0.03){
       if (d0 < d1) y0 = 2*centerY - y1; else y1 = 2*centerY - y0;
     }
   }
   const centerX = vx.find(l => Math.abs(l.p - 0.5) < 0.01)?.p;
-  if (centerX != null && x0 < centerX && x1 > centerX){
+  if (centerX != null && x0 <= centerX + 0.02 && x1 > centerX){
     const d0 = centerX - x0, d1 = x1 - centerX;
     if (Math.abs(d0 - d1) > 0.03){
       if (d0 < d1) x0 = 2*centerX - x1; else x1 = 2*centerX - x0;
@@ -559,6 +565,22 @@ function regionForSheet(kind, slotId, det, fileName){
       }
       if (slotId === 'p23') return cell(0, 2);
       if (slotId === 'p4') return cell(2);
+      return 'none';
+    }
+    if (pages === 12 && cols >= 4 && rows >= 2){
+      // omote上 P12/P1/-/- 下 P10/P3/P6/P7、ura上 -/-/P2/P11 下 P8/P5/P4/P9
+      if (omote){
+        if (slotId === 'bookletBack') return cellRC(0, 0);
+        if (slotId === 'front') return cellRC(1, 0);
+        if (slotId === 'p3') return cellRC(1, 1);
+        if (slotId === 'p67') return spreadParts(cellRC(2, 1), cellRC(3, 1));
+        if (slotId === 'p10') return cellRC(0, 1);
+        return 'none';
+      }
+      if (slotId === 'p2') return cellRC(2, 0);
+      if (slotId === 'p45') return spreadParts(cellRC(2, 1), cellRC(1, 1));
+      if (slotId === 'p89') return spreadParts(cellRC(0, 1), cellRC(3, 1));
+      if (slotId === 'p11') return cellRC(3, 0);
       return 'none';
     }
     if (cols >= 4 && rows >= 2){
@@ -812,6 +834,17 @@ function bookTexture(spec){
   return tex;
 }
 function bookPages(){
+  if (assign.p2?.fileId && assign.p10?.fileId){
+    return [
+      BOOK_PAGES[0],
+      { label:'p2-3', left:['p2',0,1], right:['p3',0,1] },
+      { label:'p4-5', left:['p45',0,.5], right:['p45',.5,.5] },
+      { label:'p6-7', left:['p67',0,.5], right:['p67',.5,.5] },
+      { label:'p8-9', left:['p89',0,.5], right:['p89',.5,.5] },
+      { label:'p10-11', left:['p10',0,1], right:['p11',0,1] },
+      BOOK_PAGES[BOOK_PAGES.length - 1],
+    ];
+  }
   if (assign.p4?.fileId && assign.p5?.fileId){
     return BOOK_PAGES
       .filter(p => !['p4-5','p6-7','p8-9','p10-11','p12-13','p14-15'].includes(p.label))
@@ -1530,6 +1563,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1112</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1114</div>
 </body>
 </html>
