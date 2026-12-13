@@ -497,7 +497,10 @@ function regionForSheet(kind, slotId, det, fileName){
       if (Math.abs(kept[kept.length-1] - hi) > 0.01) kept.push(hi);
       return kept;
     };
-    const bx = bounds(det.vx, x0, x1);
+    let bx = bounds(det.vx, x0, x1);
+    const pages0 = parseInt(String(fileName).match(/p(\d+)/i)?.[1] || '0', 10);
+    if (pages0 === 8) bx = [0,1,2,3,4].map(i => x0 + (x1-x0)*i/4);
+    else if (pages0 === 4) bx = [0,1,2].map(i => x0 + (x1-x0)*i/2);
     // 中央線がセンタートンボか行境界かは、ページが正方形に近くなる方で判定
     const byAll = bounds(det.hy, y0, y1);
     const byNoCenter = bounds(det.hy.filter(l => Math.abs(l.p - 0.5) > 0.01), y0, y1);
@@ -865,7 +868,7 @@ async function refresh(){
       const rect = detectArtworkRect(loaded.img);
       if (rect) region = rect;
     }
-    if (region === 'none'){ a.fileId = ''; a.region = null; a.sheetKind = null; continue; }
+    if (region === 'none') continue; // 判定外でも固定領域のまま表示する
     if (region) a.region = region;
     if (det?.obi) obiLayout = det.obi;
     if (!noted.has(file.id)){
