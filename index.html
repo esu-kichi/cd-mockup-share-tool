@@ -211,7 +211,9 @@ function inferFile(name, width, height, isFree){
   const one = slot => ({ targets:[[slot, null]] });
   const sheet = key => ({ targets: REGIONS[key].map(([slot, region]) => [slot, region, key]) });
 
-  if (/版\s*\d/.test(n) || has('plate') || (has('cap') && has('ura','裏'))) return { skip:true };
+  const plateMatch = n.match(/版\s*(\d)/) || (has('plate') ? [null, '1'] : null);
+  if (plateMatch) return { plate: parseInt(plateMatch[1], 10) };
+  if (has('cap') && has('ura','裏')) return { skip:true };
 
   const isJacket = has('jacket','booklet','ジャケット','ブックレット');
   const isBack   = has('back','inlay','tray','バックインレイ','トレイ','裏ジャケット');
@@ -284,6 +286,35 @@ function loadImage(url){
 }
 const driveThumb = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w2400`;
 
+
+function detectArtworkRect(img){
+  const maxDim = 1200;
+  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d', { willReadFrequently:true });
+  ctx.drawImage(img, 0, 0, w, h);
+  let data;
+  try { data = ctx.getImageData(0, 0, w, h).data; } catch(e){ return null; }
+  const rowCov = new Float32Array(h), colCov = new Float32Array(w);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+    const p = (y * w + x) * 4;
+    const r = data[p], g = data[p+1], b = data[p+2];
+    const gray = (r + g + b) / 3, sat = Math.max(r,g,b) - Math.min(r,g,b);
+    if (gray < 242 || sat > 25){ rowCov[y]++; colCov[x]++; }
+  }
+  const bounds = (cov, total) => {
+    let lo = -1, hi = -1;
+    for (let i = 0; i < cov.length; i++) if (cov[i] / total > .45){ if (lo < 0) lo = i; hi = i; }
+    return [lo, hi];
+  };
+  const [y0, y1] = bounds(rowCov, w), [x0, x1] = bounds(colCov, h);
+  if (x0 < 0 || y0 < 0) return null;
+  const cx = (x0 + x1) / 2 / w, cy = (y0 + y1) / 2 / h;
+  const sideH = Math.min((x1 - x0) / w * (w / h), (y1 - y0) / h);
+  const sideW = sideH / (w / h);
+  return { x:cx - sideW/2, y:cy - sideH/2, w:sideW, h:sideH, trim:true };
+}
 
 /* ---------- トンボ検出 ---------- */
 const tomboCache = new Map();
@@ -529,7 +560,28 @@ function makeSlotCanvas(slot){
   cw /= a.zoom; ch /= a.zoom;
   const cx = sx + (sw - cw) / 2 + (a.x / 100) * Math.max(0, sw - cw) / 2;
   const cy = sy + (sh - ch) / 2 + (a.y / 100) * Math.max(0, sh - ch) / 2;
-  if (a.region?.flipHalves){
+  if (slot.circle && a.plates?.length){
+    // 版を重ねる（白地版は乗算、黒地版はスクリーン）
+    for (const pid of a.plates){
+      const pf = files.find(f => f.id === pid);
+      const pl = pf ? imgCache.get(pf.url) : null;
+      if (!pl?.cors) continue;
+      const pimg = pl.img;
+      let psx = 0, psy = 0, psw = pimg.naturalWidth, psh = pimg.naturalHeight;
+      if (a.region){
+        psx = a.region.x * psw; psy = a.region.y * psh;
+        psw = a.region.w * pimg.naturalWidth; psh = a.region.h * pimg.naturalHeight;
+      }
+      const probe = document.createElement('canvas'); probe.width = probe.height = 1;
+      const pctx = probe.getContext('2d', { willReadFrequently:true });
+      pctx.drawImage(pimg, psx, psy, 1, 1, 0, 0, 1, 1);
+      const corner = pctx.getImageData(0, 0, 1, 1).data;
+      const dark = (corner[0] + corner[1] + corner[2]) / 3 < 128;
+      ctx.globalCompositeOperation = dark ? 'screen' : 'multiply';
+      ctx.drawImage(pimg, psx, psy, psw, psh, 0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  } else if (a.region?.flipHalves){
     // 面付け順（P3|P2）を読み順（P2|P3）に並べ替える
     ctx.drawImage(img, cx + cw/2, cy, cw/2, ch, 0, 0, W/2, H);
     ctx.drawImage(img, cx, cy, cw/2, ch, W/2, 0, W/2, H);
@@ -537,6 +589,14 @@ function makeSlotCanvas(slot){
     ctx.drawImage(img, cx, cy, cw, ch, 0, 0, W, H);
   }
 
+  if (slot.circle && a.plates?.length){
+    const g = ctx.createConicGradient ? ctx.createConicGradient(0, W/2, H/2) : ctx.createLinearGradient(0,0,W,H);
+    for (const [o,c] of [[0,'#d9d9e2'],[.18,'#f3d9e8'],[.36,'#d9ecf5'],[.54,'#e8f3d9'],[.72,'#f5ecd2'],[.9,'#e2d9f3'],[1,'#d9d9e2']])
+      g.addColorStop(o, c);
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+  }
   if (slot.circle){
     // 中心穴とハブリング
     ctx.globalCompositeOperation = 'destination-out';
@@ -590,8 +650,10 @@ function syncSlotUI(){
 }
 function autoAssign(){
   const unassigned = [];
+  const plates = [];
   for (const f of files){
     const r = inferFile(f.name, f.width, f.height, slot => !assign[slot].fileId);
+    if (r.plate){ plates.push({ id:f.id, n:r.plate }); continue; }
     if (r.skip) continue;
     let placed = false;
     for (const [slotId, region, kind] of (r.targets || [])){
@@ -603,6 +665,15 @@ function autoAssign(){
       }
     }
     if (!placed) unassigned.push(f.name);
+  }
+  if (plates.length){
+    plates.sort((a,b) => a.n - b.n);
+    assign.disc.plates = plates.slice(0, 4).map(p => p.id);
+    if (!assign.disc.fileId){
+      assign.disc.fileId = plates[0].id;
+      assign.disc.sheetKind = 'silkLabel';
+      assign.disc.region = REGIONS.silkLabel[0][1];
+    }
   }
   return unassigned;
 }
@@ -649,7 +720,8 @@ function render2D(){
 
 /* ---------- 全体リフレッシュ ---------- */
 async function refresh(){
-  const urls = [...new Set(SLOTS.map(s => files.find(f => f.id === assign[s.id].fileId)?.url).filter(Boolean))];
+  const plateUrls = (assign.disc.plates || []).map(id => files.find(f => f.id === id)?.url).filter(Boolean);
+  const urls = [...new Set([...SLOTS.map(s => files.find(f => f.id === assign[s.id].fileId)?.url).filter(Boolean), ...plateUrls])];
   await Promise.all(urls.map(loadImage));
   detectionNotes = [];
   const noted = new Set();
@@ -661,7 +733,11 @@ async function refresh(){
     if (!loaded?.cors) continue;
     if (!tomboCache.has(file.url)) tomboCache.set(file.url, detectTombo(loaded.img));
     const det = tomboCache.get(file.url);
-    const region = regionForSheet(a.sheetKind, slot.id, det, file.name);
+    let region = regionForSheet(a.sheetKind, slot.id, det, file.name);
+    if (slot.id === 'disc'){
+      const rect = detectArtworkRect(loaded.img);
+      if (rect) region = rect;
+    }
     if (region === 'none'){ a.fileId = ''; a.region = null; a.sheetKind = null; continue; }
     if (region) a.region = region;
     if (det?.obi) obiLayout = det.obi;
@@ -910,7 +986,7 @@ function init3D(){
   tray.position.z = -D/2 + .022; caseGroup.add(tray);
 
   /* 盤面 */
-  discGroup = new THREE.Group(); discGroup.position.set(.03, 0, -D/2 + .032); caseGroup.add(discGroup);
+  discGroup = new THREE.Group(); discGroup.position.set(.05, 0, -D/2 + .032); caseGroup.add(discGroup);
   const silver = new THREE.MeshStandardMaterial({ color:0xd8d8de, roughness:.3, metalness:.7 });
   const discMat = slotMaterial('disc', 0, 1, { roughness:.3, transparent:true, alphaTest:.02 });
   const discBody = new THREE.Mesh(
