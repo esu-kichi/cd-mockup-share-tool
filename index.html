@@ -564,6 +564,7 @@ function makeSlotCanvas(slot){
   if (a.region){
     sx = a.region.x * sw; sy = a.region.y * sh;
     sw = a.region.w * img.naturalWidth; sh = a.region.h * img.naturalHeight;
+    if (a.sheetKind === 'capOmote'){ sy -= sh * .025; sh *= 1.05; }
   }
   const imgAspect = sw / sh;
   const trimAspect = (a.sheetKind === 'capOmote' && a.region) ? imgAspect : slot.w / slot.h;
@@ -1403,6 +1404,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1031</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1032</div>
 </body>
 </html>
