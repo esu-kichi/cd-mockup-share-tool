@@ -568,8 +568,9 @@ function regionForSheet(kind, slotId, det, fileName){
     if (pagesHint >= 12){
       // CLOUD9テンプレート実測: 仕上がり x.0737-.9258 y.1285-.8711、列境界 .2842/.5000/.7154
       if (det.aspect > 1.65 && det.aspect < 1.85){
-        bx = [.0737, .2842, .5000, .7154, .9258];
-        by = [.1285, .4996, .8711];
+        // 塗りつぶし実測: 見開き x.074-.4947 / .5051-.926、y.1289-.491 / .509-.8711
+        bx = [.0740, .2844, .4947, .7156, .9260];
+        by = [.1289, .4910, .5090, .8711];
       } else {
         by = [y0, (y0 + y1) / 2, y1];
         bx = [0,1,2,3,4].map(i => x0 + (x1 - x0) * i / 4);
@@ -582,8 +583,9 @@ function regionForSheet(kind, slotId, det, fileName){
     const IX = .0028, IY = .0045;
     const cell = (c0, c1 = c0 + 1, extra = {}) =>
       rect(bx[c0] + IX, bx[c1] - IX, by[0] + IY, (by[1] ?? y1) - IY, extra);
-    const cellRC = (c, r) =>
-      rect(bx[c] + IX, bx[c+1] - IX, by[r] + IY, (by[r+1] ?? y1) - IY);
+    const cellRC = (c, r) => by.length === 4
+      ? rect((c === 2 ? .5051 : bx[c]) + IX, bx[c+1] - IX, by[r ? 2 : 0] + IY, by[r ? 3 : 1] - IY)
+      : rect(bx[c] + IX, bx[c+1] - IX, by[r] + IY, (by[r+1] ?? y1) - IY);
     const pages = parseInt(String(fileName).match(/p(\d+)/i)?.[1] || '0', 10);
     const spreadParts = (a, b) => ({ ...a, parts:[a, b] });
     const omote = kind === 'jacketOmote';
@@ -1627,6 +1629,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1125</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1128</div>
 </body>
 </html>
