@@ -552,8 +552,14 @@ function regionForSheet(kind, slotId, det, fileName){
       return { x:.289, y:.200, w:.422, h:.398, trim:true };
     if (kind === 'inlayBack' || kind === 'inlayFront')
       return { x:.240, y:.203, w:.519, h:.393, trim:true };
-    if (kind === 'capOmote' || kind === 'capUra')
+    if (kind === 'capUra')
       return { x:.399, y:.199, w:.202, h:.400, trim:true };
+    if (kind === 'capOmote'){
+      det.obi = { frontMm:15, spineMm:11, backMm:30 };
+      return slotId === 'obiBack'
+        ? { x:.399, y:.199, w:.108, h:.400, trim:true }
+        : { x:.507, y:.199, w:.094, h:.400, trim:true };
+    }
   }
   if (!det) return null;
   const { x0, x1, y0, y1 } = det.trim;
@@ -1831,6 +1837,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1341</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1343</div>
 </body>
 </html>
