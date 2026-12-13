@@ -578,8 +578,12 @@ function regionForSheet(kind, slotId, det, fileName){
     else if (pagesHint === 4 || pagesHint === 8) by = [y0, y1];
     const cols = bx.length - 1, rows = Math.max(1, by.length - 1);
     det.cols = cols; det.rows = rows;
-    const cell = (c0, c1 = c0 + 1, extra = {}) => rect(bx[c0], bx[c1], by[0], by[1] ?? y1, extra);
-    const cellRC = (c, r) => rect(bx[c], bx[c+1], by[r], by[r+1] ?? y1);
+    // トンボ線そのものを切り取らないよう内側へ僅かに寄せる
+    const IX = .0028, IY = .0045;
+    const cell = (c0, c1 = c0 + 1, extra = {}) =>
+      rect(bx[c0] + IX, bx[c1] - IX, by[0] + IY, (by[1] ?? y1) - IY, extra);
+    const cellRC = (c, r) =>
+      rect(bx[c] + IX, bx[c+1] - IX, by[r] + IY, (by[r+1] ?? y1) - IY);
     const pages = parseInt(String(fileName).match(/p(\d+)/i)?.[1] || '0', 10);
     const spreadParts = (a, b) => ({ ...a, parts:[a, b] });
     const omote = kind === 'jacketOmote';
@@ -1623,6 +1627,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1122</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1124</div>
 </body>
 </html>
