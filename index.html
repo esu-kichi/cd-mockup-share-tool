@@ -1054,7 +1054,6 @@ function makeShareUrl(){
     plates, discMode:$('discMode')?.value || 'plate' };
   const url = location.origin + location.pathname + '#c=' + encodeConfig(cfg);
   $('shareUrl').value = url;
-  history.replaceState(null, '', '#c=' + encodeConfig(cfg));
   setStatus(`<span class="ok">共有URLを作りました。</span>${nonDrive ? `\n※Drive以外の画像${nonDrive}件は含まれていません。` : ''}`);
 }
 function applySharedConfig(cfg){
