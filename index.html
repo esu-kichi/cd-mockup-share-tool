@@ -1593,10 +1593,10 @@ function init3D(){
   const W = 1.42, H = 1.25, D = .104;
   const caseGroup = new THREE.Group(); scene.add(caseGroup);
   const plastic = new THREE.MeshPhysicalMaterial({
-    color:0xffffff, transparent:true, opacity:.13, roughness:.05, metalness:0,
+    color:0xffffff, transparent:true, opacity:.07, roughness:.05, metalness:0,
     clearcoat:.8, clearcoatRoughness:.12,
     side:THREE.DoubleSide, depthWrite:false });
-  const plasticEdge = plastic.clone(); plasticEdge.opacity = .38;
+  const plasticEdge = plastic.clone(); plasticEdge.opacity = .25;
   plasticMats = [plastic, plasticEdge];
 
   /* 背面シェル（厚み1.2mm）＋バックインレイ＋クリアトレイ */
@@ -1849,6 +1849,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1404</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1406</div>
 </body>
 </html>
