@@ -786,14 +786,14 @@ let renderer, scene, camera, controls, lidGroup, obiGroup, discGroup;
 let obiPlanes = null, obiLayout = { frontMm:15, spineMm:10.6, backMm:30 };
 function applyObiLayout(){
   if (!obiPlanes) return;
-  const W = 1.42, H = 1.25, D = .105;
+  const W = 1.42, D = .104, obiH = 1.20;
   const { frontMm, spineMm, backMm } = obiLayout;
   const fw = frontMm / 100, bw = backMm / 100;
-  obiPlanes.front.scale.set(fw, H + .006, 1);
-  obiPlanes.front.position.set(-W/2 + fw/2, 0, D/2 + .004);
-  obiPlanes.back.scale.set(bw, H + .006, 1);
-  obiPlanes.back.position.set(-W/2 + bw/2, 0, -D/2 - .004);
-  obiPlanes.spine.scale.set(D + .008, H + .006, 1);
+  obiPlanes.front.scale.set(fw, obiH, 1);
+  obiPlanes.front.position.set(-W/2 + fw/2, 0, D/2 + .003);
+  obiPlanes.back.scale.set(bw, obiH, 1);
+  obiPlanes.back.position.set(-W/2 + bw/2, 0, -D/2 - .003);
+  obiPlanes.spine.scale.set(D + .006, obiH, 1);
   const entries = matMap['obiFront'] || [];
   if (entries[0]){ entries[0].offsetX = spineMm / (frontMm + spineMm); entries[0].repeatX = frontMm / (frontMm + spineMm); }
   if (entries[1]){ entries[1].offsetX = 0; entries[1].repeatX = spineMm / (frontMm + spineMm); }
@@ -850,37 +850,38 @@ function init3D(){
   ground.rotation.x = -Math.PI/2; ground.position.y = -.88; ground.receiveShadow = true;
   scene.add(ground);
 
-  const W = 1.42, H = 1.25, D = .105;
+  const W = 1.42, H = 1.25, D = .104;
   const caseGroup = new THREE.Group(); scene.add(caseGroup);
   const plastic = new THREE.MeshPhysicalMaterial({
     color:0xffffff, transparent:true, opacity:.15, roughness:.08, metalness:0,
     side:THREE.DoubleSide, depthWrite:false });
   const plasticEdge = plastic.clone(); plasticEdge.opacity = .38;
 
-  /* 背面トレイ＋バックインレイ */
-  const tray = new THREE.Mesh(
-    new THREE.BoxGeometry(W, H, .065),
-    new THREE.MeshStandardMaterial({ color:0x2b2b31, roughness:.45 }));
-  tray.position.z = -.02; tray.castShadow = true; caseGroup.add(tray);
+  /* 背面シェル（厚み1.2mm）＋バックインレイ＋クリアトレイ */
+  const backPanel = new THREE.Mesh(new THREE.BoxGeometry(W, H, .012), plastic);
+  backPanel.position.z = -D/2 + .006; backPanel.castShadow = true; caseGroup.add(backPanel);
 
-  // インレイ中央部（両端の背表紙部分を除く）を使う
-  const inlayBack = new THREE.Mesh(new THREE.PlaneGeometry(W, H),
+  // バックインレイ中央部 138×118mm（両端は背に折れる）
+  const inlayBack = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 1.18),
     slotMaterial('inlayBack', .04, .92));
-  inlayBack.position.z = -.0535; inlayBack.rotation.y = Math.PI; caseGroup.add(inlayBack);
+  inlayBack.position.z = -D/2 + .013; inlayBack.rotation.y = Math.PI; caseGroup.add(inlayBack);
 
-  const spineL = new THREE.Mesh(new THREE.PlaneGeometry(D, H),
+  const spineL = new THREE.Mesh(new THREE.PlaneGeometry(D - .012, 1.18),
     slotMaterial('inlayBack', 0, .04));
-  spineL.position.set(-W/2 - .001, 0, 0); spineL.rotation.y = -Math.PI/2; caseGroup.add(spineL);
-  const spineR = new THREE.Mesh(new THREE.PlaneGeometry(D, H),
+  spineL.position.set(-W/2 + .006, 0, 0); spineL.rotation.y = -Math.PI/2; caseGroup.add(spineL);
+  const spineR = new THREE.Mesh(new THREE.PlaneGeometry(D - .012, 1.18),
     slotMaterial('inlayBack', .96, .04));
-  spineR.position.set(W/2 + .001, 0, 0); spineR.rotation.y = Math.PI/2; caseGroup.add(spineR);
+  spineR.position.set(W/2 - .006, 0, 0); spineR.rotation.y = Math.PI/2; caseGroup.add(spineR);
 
-  const inlayFront = new THREE.Mesh(new THREE.PlaneGeometry(W - .02, H - .02),
+  const inlayFront = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 1.18),
     slotMaterial('inlayFront', .04, .92));
-  inlayFront.position.z = .013; caseGroup.add(inlayFront);
+  inlayFront.position.z = -D/2 + .015; caseGroup.add(inlayFront);
+
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(W - .02, H - .02, .010), plastic);
+  tray.position.z = -D/2 + .022; caseGroup.add(tray);
 
   /* 盤面 */
-  discGroup = new THREE.Group(); discGroup.position.set(.025, 0, .024); caseGroup.add(discGroup);
+  discGroup = new THREE.Group(); discGroup.position.set(.025, 0, -D/2 + .032); caseGroup.add(discGroup);
   const silver = new THREE.MeshStandardMaterial({ color:0xd8d8de, roughness:.3, metalness:.7 });
   const discMat = slotMaterial('disc', 0, 1, { roughness:.3, transparent:true, alphaTest:.02 });
   const discBody = new THREE.Mesh(
@@ -899,15 +900,15 @@ function init3D(){
 
   /* 前面の蓋（左端ヒンジ）＋ブックレット */
   lidGroup = new THREE.Group(); lidGroup.position.set(-W/2, 0, 0); caseGroup.add(lidGroup);
-  const booklet = new THREE.Mesh(new THREE.PlaneGeometry(1.21, 1.21),
+  const booklet = new THREE.Mesh(new THREE.PlaneGeometry(1.20, 1.20),
     slotMaterial('front', 0, 1));
-  booklet.position.set(W/2 + .055, 0, .040); lidGroup.add(booklet);
-  const bookletBack = new THREE.Mesh(new THREE.PlaneGeometry(1.21, 1.21),
+  booklet.position.set(W/2 + .055, 0, D/2 - .027); lidGroup.add(booklet);
+  const bookletBack = new THREE.Mesh(new THREE.PlaneGeometry(1.20, 1.20),
     slotMaterial('bookletBack', 0, 1));
-  bookletBack.position.set(W/2 + .055, 0, .036); bookletBack.rotation.y = Math.PI; lidGroup.add(bookletBack);
+  bookletBack.position.set(W/2 + .055, 0, D/2 - .031); bookletBack.rotation.y = Math.PI; lidGroup.add(bookletBack);
 
-  const lidFront = new THREE.Mesh(new THREE.PlaneGeometry(W, H), plastic);
-  lidFront.position.set(W/2, 0, D/2); lidGroup.add(lidFront);
+  const lidFront = new THREE.Mesh(new THREE.BoxGeometry(W, H, .012), plastic);
+  lidFront.position.set(W/2, 0, D/2 - .006); lidGroup.add(lidFront);
   const edge = (w, h, d, x, y, z) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), plasticEdge);
     m.position.set(x, y, z); lidGroup.add(m);
@@ -944,7 +945,7 @@ function init3D(){
   const obiB = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), obiBackMat);
   obiB.rotation.y = Math.PI; obiGroup.add(obiB);
   const obiS = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), obiSpineMat);
-  obiS.position.set(-W/2 - .004, 0, 0); obiS.rotation.y = -Math.PI/2; obiGroup.add(obiS);
+  obiS.position.set(-W/2 - .003, 0, 0); obiS.rotation.y = -Math.PI/2; obiGroup.add(obiS);
   obiPlanes = { front:obiF, back:obiB, spine:obiS };
   applyObiLayout();
 
