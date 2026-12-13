@@ -164,8 +164,8 @@ const SLOTS = [
   { id:'bookletBack', label:'裏表紙',           w:120, h:120 },
   { id:'inlayBack',   label:'バックインレイ裏', w:150, h:118 },
   { id:'inlayFront',  label:'バックインレイ表', w:150, h:118 },
-  { id:'obiFront',    label:'帯・表',           w:35,  h:120 },
-  { id:'obiBack',     label:'帯・裏',           w:23,  h:120 },
+  { id:'obiFront',    label:'帯・表',           w:39,  h:120 },
+  { id:'obiBack',     label:'帯・裏',           w:15,  h:120 },
   { id:'disc',        label:'盤面',             w:120, h:120, circle:true },
   { id:'p23',         label:'ブックレット p2-3', w:240, h:120 },
   { id:'p45',         label:'ブックレット p4-5', w:240, h:120 },
@@ -185,8 +185,8 @@ const REGIONS = {
   inlayBack:  [['inlayBack',  {x:.237, y:.204, w:.526, h:.591}]],
   inlayFront: [['inlayFront', {x:.237, y:.204, w:.526, h:.591}]],
   capOmote: [
-    ['obiFront', {x:.4062, y:.210, w:.1189, h:.580}],
-    ['obiBack',  {x:.5251, y:.210, w:.0784, h:.580}],
+    ['obiFront', {x:.4062, y:.210, w:.1367, h:.580}],
+    ['obiBack',  {x:.5429, y:.210, w:.0504, h:.580}],
   ],
   silkLabel: [['disc', {x:.209, y:.294, w:.582, h:.412}]],
 };
@@ -401,9 +401,10 @@ function regionForSheet(kind, slotId, det, fileName){
     return rect(x0, x1);
   if (kind === 'capOmote'){
     const folds = det.vx.map(l => l.p).filter(p => p > x0 + 0.03 && p < x1 - 0.02);
-    const target = x0 + (x1 - x0) * 0.64;
-    const fold = folds.length ? folds.reduce((a,b) => Math.abs(b-target) < Math.abs(a-target) ? b : a) : target;
-    return slotId === 'obiBack' ? rect(fold, x1) : rect(x0, fold);
+    const near = t => folds.length
+      ? folds.reduce((a,b) => Math.abs(b-t) < Math.abs(a-t) ? b : a) : t;
+    const foldBack = near(x0 + (x1 - x0) * 0.73);   // 背|裏の折り
+    return slotId === 'obiBack' ? rect(foldBack, x1) : rect(x0, foldBack);
   }
   if (kind === 'jacketOmote' || kind === 'jacketUra'){
     // ページ境界線（近接線は統合、仕上がり端近くの折り線は除く）
@@ -844,16 +845,18 @@ function init3D(){
   inlayFront.position.z = .013; caseGroup.add(inlayFront);
 
   /* 盤面 */
-  discGroup = new THREE.Group(); discGroup.position.set(.07, 0, .03); caseGroup.add(discGroup);
+  discGroup = new THREE.Group(); discGroup.position.set(.07, 0, .024); caseGroup.add(discGroup);
   const silver = new THREE.MeshStandardMaterial({ color:0xd8d8de, roughness:.3, metalness:.7 });
   const discMat = slotMaterial('disc', 0, 1, { roughness:.35, transparent:true });
-  const disc = new THREE.Mesh(
-    new THREE.CylinderGeometry(.60, .60, .014, 72), [silver, discMat, silver]);
-  disc.rotation.x = Math.PI/2; disc.castShadow = true; discGroup.add(disc);
+  const discBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(.60, .60, .012, 72), silver);
+  discBody.rotation.x = Math.PI/2; discBody.castShadow = true; discGroup.add(discBody);
+  const discFace = new THREE.Mesh(new THREE.CircleGeometry(.60, 72), discMat);
+  discFace.position.z = .007; discGroup.add(discFace);
   const hub = new THREE.Mesh(
-    new THREE.CylinderGeometry(.078, .078, .035, 32),
-    new THREE.MeshStandardMaterial({ color:0x26262c, roughness:.5 }));
-  hub.rotation.x = Math.PI/2; hub.position.z = .012; discGroup.add(hub);
+    new THREE.CylinderGeometry(.072, .072, .02, 32),
+    new THREE.MeshStandardMaterial({ color:0x33333a, roughness:.5 }));
+  hub.rotation.x = Math.PI/2; discGroup.add(hub);
 
   /* 前面の蓋（左端ヒンジ）＋ブックレット */
   lidGroup = new THREE.Group(); lidGroup.position.set(-W/2, 0, 0); caseGroup.add(lidGroup);
@@ -875,14 +878,14 @@ function init3D(){
 
   /* 帯（開けるとフェードアウト） */
   obiGroup = new THREE.Group(); caseGroup.add(obiGroup);
-  const obiFrontMat = slotMaterial('obiFront', 0, 1, { transparent:true });
+  const obiFrontMat = slotMaterial('obiFront', 0, 29/39, { transparent:true });
   const obiBackMat  = slotMaterial('obiBack', 0, 1, { transparent:true });
-  const obiSpineMat = new THREE.MeshStandardMaterial({ color:0xf2f2f2, roughness:.6, transparent:true });
+  const obiSpineMat = slotMaterial('obiFront', 29/39, 10/39, { transparent:true });
   obiMats.push(obiFrontMat, obiBackMat, obiSpineMat);
-  const obiF = new THREE.Mesh(new THREE.PlaneGeometry(.35, H + .006), obiFrontMat);
-  obiF.position.set(-W/2 + .185, 0, D/2 + .004); obiGroup.add(obiF);
-  const obiB = new THREE.Mesh(new THREE.PlaneGeometry(.23, H + .006), obiBackMat);
-  obiB.position.set(-W/2 + .125, 0, -D/2 - .004); obiB.rotation.y = Math.PI; obiGroup.add(obiB);
+  const obiF = new THREE.Mesh(new THREE.PlaneGeometry(.29, H + .006), obiFrontMat);
+  obiF.position.set(-W/2 + .145, 0, D/2 + .004); obiGroup.add(obiF);
+  const obiB = new THREE.Mesh(new THREE.PlaneGeometry(.15, H + .006), obiBackMat);
+  obiB.position.set(-W/2 + .075, 0, -D/2 - .004); obiB.rotation.y = Math.PI; obiGroup.add(obiB);
   const obiS = new THREE.Mesh(new THREE.PlaneGeometry(D + .008, H + .006), obiSpineMat);
   obiS.position.set(-W/2 - .004, 0, 0); obiS.rotation.y = -Math.PI/2; obiGroup.add(obiS);
 
