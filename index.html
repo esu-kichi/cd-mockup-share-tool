@@ -134,13 +134,13 @@
       <div class="tabs" role="tablist">
         <button id="tab3d" aria-selected="true">3D</button>
         <button id="tab2d" aria-selected="false">2D</button>
+        <button id="tabBooklet" aria-selected="false">歌詞カード</button>
       </div>
       <div id="view3d">
         <div id="stage3d"></div>
         <div class="controls3d">
           <div class="grp">
             <button id="toggleOpen" class="primary">ケースを開く</button>
-            <input type="range" id="openRange" min="0" max="100" value="0" aria-label="開閉">
           </div>
           <div class="grp">
             <label><input type="checkbox" id="autoRotate"> 自動回転</label>
@@ -157,6 +157,9 @@
       </div>
       <div id="view2d" class="hidden">
         <div class="grid2d" id="grid2d"></div>
+      </div>
+      <div id="viewBooklet" class="hidden">
+        <div class="grid2d" id="gridBooklet"></div>
       </div>
     </section>
   </div>
@@ -407,7 +410,9 @@ function regionForSheet(kind, slotId, det, fileName){
     ({ x:ax, y:ay, w:bx-ax, h:by-ay, trim:true, ...extra });
   if (kind === 'silkLabel'){
     const aspect = det.aspect || 1;
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    if (Math.abs(cx - .5) < .03) cx = .5;
+    if (Math.abs(cy - .5) < .03) cy = .5;
     const sideH = Math.min((x1 - x0) * aspect, y1 - y0);
     const sideW = sideH / aspect;
     det.discCenter = { x:cx, y:cy };
@@ -608,6 +613,20 @@ function assignmentSummary(){
 }
 
 /* ---------- 2D表示 ---------- */
+function renderBooklet(){
+  const grid = $('gridBooklet'); if (!grid) return; grid.innerHTML = '';
+  for (const id of ['front','p23','p45','bookletBack']){
+    const slot = SLOTS.find(x => x.id === id);
+    const card = document.createElement('div'); card.className = 'card2d';
+    const maxW = slot.w >= 200 ? 520 : 300;
+    card.innerHTML = `
+      <div class="frame" style="width:${maxW}px;aspect-ratio:${slot.w}/${slot.h}">
+        <img src="${slotCanvas[slot.id].toDataURL('image/jpeg', .9)}" alt="${slot.label}">
+      </div>
+      <div class="cap">${slot.label}</div>`;
+    grid.appendChild(card);
+  }
+}
 function render2D(){
   const grid = $('grid2d'); grid.innerHTML = '';
   for (const slot of SLOTS){
@@ -654,7 +673,7 @@ async function refresh(){
     }
   }
   for (const slot of SLOTS) makeSlotCanvas(slot);
-  render2D();
+  render2D(); renderBooklet();
   applyObiLayout();
   update3DTextures();
   syncSlotUI();
@@ -891,7 +910,7 @@ function init3D(){
   tray.position.z = -D/2 + .022; caseGroup.add(tray);
 
   /* 盤面 */
-  discGroup = new THREE.Group(); discGroup.position.set(.03, .012, -D/2 + .032); caseGroup.add(discGroup);
+  discGroup = new THREE.Group(); discGroup.position.set(.03, 0, -D/2 + .032); caseGroup.add(discGroup);
   const silver = new THREE.MeshStandardMaterial({ color:0xd8d8de, roughness:.3, metalness:.7 });
   const discMat = slotMaterial('disc', 0, 1, { roughness:.3, transparent:true, alphaTest:.02 });
   const discBody = new THREE.Mesh(
@@ -981,7 +1000,6 @@ function init3D(){
     if (ray.intersectObject(caseGroup, true).length){
       targetOpen = targetOpen > .5 ? 0 : 1;
       $('toggleOpen').textContent = targetOpen ? 'ケースを閉じる' : 'ケースを開く';
-      $('openRange').value = targetOpen * 100;
     }
   });
 
@@ -1030,22 +1048,18 @@ function wireEvents(){
   $('titleInput').addEventListener('input', e => {
     $('pageTitle').textContent = e.target.value || 'CDモックアップ確認';
   });
-  const setTab = is3d => {
-    $('tab3d').setAttribute('aria-selected', is3d);
-    $('tab2d').setAttribute('aria-selected', !is3d);
-    $('view3d').classList.toggle('hidden', !is3d);
-    $('view2d').classList.toggle('hidden', is3d);
+  const setTab = name => {
+    for (const [tab, view] of [['tab3d','view3d'],['tab2d','view2d'],['tabBooklet','viewBooklet']]){
+      $(tab).setAttribute('aria-selected', tab === name);
+      $(view).classList.toggle('hidden', tab !== name);
+    }
   };
-  $('tab3d').addEventListener('click', () => setTab(true));
-  $('tab2d').addEventListener('click', () => setTab(false));
+  $('tab3d').addEventListener('click', () => setTab('tab3d'));
+  $('tab2d').addEventListener('click', () => setTab('tab2d'));
+  $('tabBooklet').addEventListener('click', () => setTab('tabBooklet'));
   $('toggleOpen').addEventListener('click', () => {
     targetOpen = targetOpen > .5 ? 0 : 1;
     $('toggleOpen').textContent = targetOpen ? 'ケースを閉じる' : 'ケースを開く';
-    $('openRange').value = targetOpen * 100;
-  });
-  $('openRange').addEventListener('input', e => {
-    targetOpen = openAmount = e.target.value / 100;
-    $('toggleOpen').textContent = targetOpen > .5 ? 'ケースを閉じる' : 'ケースを開く';
   });
   $('resetView').addEventListener('click', () => {
     camera.position.set(1.7, .95, 2.9); controls.target.set(0, 0, 0);
