@@ -262,7 +262,7 @@ function inferFile(name, width, height, isFree){
         ? (key === 'jacketOmote' ? ['p5'] : ['p4'])
         : pages === 12
         ? (key === 'jacketOmote' ? ['p3','p67','p10'] : ['p2','p45','p89','p11'])
-        : (key === 'jacketOmote' ? ['p89','p1213','p3','p67','p10'] : ['p1011','p1415','p2','p45','p89','p11']);
+        : (key === 'jacketOmote' ? ['p89','p1213','p3','p67','p10'] : ['p1011','p1415','p2','p45','p89','p11','p23','p67']);
       for (const slot of extra) targets.push([slot, null, key]);
     }
     return { targets };
@@ -1748,6 +1748,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1256</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1258</div>
 </body>
 </html>
