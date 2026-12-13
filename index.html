@@ -150,7 +150,7 @@
             <label>盤面 <select id="discMode" style="width:auto"><option value="plate">版ver</option><option value="normal">通常ver</option></select></label>
           </div>
           <div class="grp">
-            <button id="lightCycle" class="small">光源：右上</button>
+            <button id="lightCycle" class="small">光源：正面</button>
             <button id="resetView" class="small">視点を戻す</button>
             <button id="snapshot" class="small">PNG保存</button>
           </div>
@@ -592,6 +592,31 @@ function makeSlotCanvas(slot){
   }
 
   if (slot.circle && a.plates?.length && $('discMode')?.value !== 'normal'){
+    // ラメ検出: 版内の輝点の多さで判定し、銀面にラメ粒子を足す
+    let sparkle = 0, sampled = 0;
+    for (const pid of a.plates){
+      const pf = files.find(f => f.id === pid);
+      const pl = pf ? imgCache.get(pf.url) : null;
+      if (!pl?.cors) continue;
+      const probe = document.createElement('canvas'); probe.width = probe.height = 128;
+      const pctx = probe.getContext('2d', { willReadFrequently:true });
+      pctx.drawImage(pl.img, 0, 0, 128, 128);
+      const d = pctx.getImageData(0, 0, 128, 128).data;
+      for (let i = 0; i < d.length; i += 16){
+        sampled++;
+        const a8 = d[i+3];
+        if (a8 > 30 && a8 < 220) sparkle++;   // 半透明インク
+      }
+    }
+    if (sampled && sparkle / sampled > .08){
+      ctx.save();
+      for (let i = 0; i < 2600; i++){
+        const ang = Math.random() * Math.PI * 2, rad = Math.sqrt(Math.random()) * W * .48;
+        ctx.fillStyle = `hsla(${Math.random()*360},90%,82%,${.25 + Math.random()*.55})`;
+        ctx.fillRect(W/2 + Math.cos(ang)*rad, H/2 + Math.sin(ang)*rad, 1.6, 1.6);
+      }
+      ctx.restore();
+    }
     const g = ctx.createConicGradient ? ctx.createConicGradient(0, W/2, H/2) : ctx.createLinearGradient(0,0,W,H);
     for (const [o,c] of [[0,'#d9d9e2'],[.18,'#f3d9e8'],[.36,'#d9ecf5'],[.54,'#e8f3d9'],[.72,'#f5ecd2'],[.9,'#e2d9f3'],[1,'#d9d9e2']])
       g.addColorStop(o, c);
@@ -996,7 +1021,7 @@ function init3D(){
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9aa5, 1.4));
   const sun = new THREE.DirectionalLight(0xffffff, 1.9); sunLight = sun;
-  sun.position.set(2.5, 3.5, 4); sun.castShadow = true;
+  sun.position.set(0, 1.2, 5); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   scene.add(sun);
   const fill = new THREE.DirectionalLight(0xdfe8ff, .7);
@@ -1042,8 +1067,9 @@ function init3D(){
 
   /* 盤面 */
   discGroup = new THREE.Group(); discGroup.position.set(.05, 0, -D/2 + .032); caseGroup.add(discGroup);
-  const silver = new THREE.MeshStandardMaterial({ color:0xd8d8de, roughness:.3, metalness:.7 });
-  const discMat = slotMaterial('disc', 0, 1, { roughness:.3, transparent:true, alphaTest:.02 });
+  const silver = new THREE.MeshPhysicalMaterial({ color:0xe8e8f0, roughness:.12, metalness:1, iridescence:1, iridescenceIOR:1.3 });
+  const discMat = slotMaterial('disc', 0, 1, { roughness:.22, metalness:.35, transparent:true, alphaTest:.02 });
+  discMat.iridescence = .55; discMat.iridescenceIOR = 1.3;
   const discBody = new THREE.Mesh(
     new THREE.RingGeometry(.075, .60, 72), silver);
   discBody.castShadow = false; discGroup.add(discBody);
@@ -1184,8 +1210,8 @@ function wireEvents(){
   $('bookPrev').addEventListener('click', () => { bookPage = Math.max(0, bookPage - 1); renderBooklet(); });
   $('bookNext').addEventListener('click', () => { bookPage = Math.min(BOOK_PAGES.length - 1, bookPage + 1); renderBooklet(); });
   const lightPresets = [
-    ['右上', [2.5, 3.5, 4]], ['左上', [-2.5, 3.5, 4]],
-    ['正面', [0, 1.2, 5]], ['右横', [5, .8, 1.5]], ['左横', [-5, .8, 1.5]],
+    ['正面', [0, 1.2, 5]], ['右上', [2.5, 3.5, 4]], ['左上', [-2.5, 3.5, 4]],
+    ['右横', [5, .8, 1.5]], ['左横', [-5, .8, 1.5]],
   ];
   let lightIdx = 0;
   $('lightCycle').addEventListener('click', () => {
