@@ -268,6 +268,12 @@ function inferFile(name, width, height, isFree){
   if ((n === 'omote' || n === 'ura') && ratio && ratio > 2.2)
     return sheet(n === 'omote' ? 'jacketOmote' : 'jacketUra');
 
+  // テンプレート寸法の縦横比でシート種別を判定
+  if (ratio && !has('back','inlay','cap','silk','バックインレイ','オビ','帯','盤面')){
+    const uraName = has('ura','裏');
+    if (ratio > 2.6 || (ratio > 1.65 && ratio < 1.85) || (ratio > 2.05 && ratio < 2.35))
+      return sheet(uraName ? 'jacketUra' : 'jacketOmote');
+  }
   const isJacket = has('jacket','booklet','ジャケット','ブックレット');
   const isBack   = has('back','inlay','tray','バックインレイ','トレイ','裏ジャケット');
   const isCap    = has('cap','キャップ');
@@ -1650,6 +1656,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1146</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1147</div>
 </body>
 </html>
