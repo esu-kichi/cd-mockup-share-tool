@@ -258,8 +258,11 @@ function inferFile(name, width, height, isFree){
       parseInt(n.match(/p(\d+)/)?.[1] || '0', 10);
     if (pages0 && pages0 <= 4)
       targets = targets.filter(([slot]) => !['p45','p67'].includes(slot));
-    if (pages0 === 2)
+    if (pages0 === 2){
       targets = targets.filter(([slot]) => !['p23'].includes(slot));
+      if (key === 'jacketOmote') targets = targets.filter(([slot]) => slot !== 'bookletBack');
+      if (key === 'jacketUra') targets = [['bookletBack', null, key]];
+    }
     if (key === 'jacketUra' && ratio && ratio > 1.65 && ratio < 1.85)
       targets = targets.filter(([slot]) => slot !== 'p67' && slot !== 'p23');
     if (key === 'jacketOmote' && ratio && ratio > 1.65 && ratio < 1.85 &&
@@ -1817,6 +1820,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1327</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1328</div>
 </body>
 </html>
