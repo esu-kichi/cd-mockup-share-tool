@@ -74,7 +74,7 @@
 <header>
   <div>
     <h1 id="pageTitle">CDモックアップ確認</h1>
-    <div class="sub">ドラッグで回転 ／ ケースの開閉ができます</div>
+    <div class="sub">ドラッグで回転 ／ ケースの開閉ができます <span id="updatedAt"></span></div>
   </div>
   <div class="spacer"></div>
   <button id="editToggle" class="small hidden">編集モード</button>
@@ -959,7 +959,7 @@ async function loadDriveFolder(){
   localStorage.setItem('cdmock_api_key', key);
   setStatus('読み込み中…');
   const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
-  const fields = encodeURIComponent('files(id,name,mimeType,thumbnailLink,imageMediaMetadata(width,height))');
+  const fields = encodeURIComponent('files(id,name,mimeType,modifiedTime,thumbnailLink,imageMediaMetadata(width,height))');
   const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=200&orderBy=name&key=${encodeURIComponent(key)}`;
   try{
     const res = await fetch(url);
@@ -969,7 +969,7 @@ async function loadDriveFolder(){
       /^image\//.test(f.mimeType) || f.mimeType === 'application/pdf' || /photoshop/.test(f.mimeType));
     if (!imgs.length){ setStatus('<span class="warn">フォルダ内に画像が見つかりませんでした。共有設定（リンクを知っている全員）を確認してください。</span>'); return; }
     files = imgs.map(f => ({
-      id: f.id, name: f.name, source: 'drive',
+      id: f.id, name: f.name, source: 'drive', modified: f.modifiedTime || null,
       width: f.imageMediaMetadata?.width, height: f.imageMediaMetadata?.height,
       url: f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+.*$/, '=s2400') : driveThumb(f.id),
     }));
@@ -1056,8 +1056,9 @@ function makeShareUrl(){
     .map(id => files.find(f => f.id === id))
     .filter(f => f && f.source === 'drive')
     .map(f => ({ id:f.id, name:f.name }));
+  const updated = files.filter(f => f.modified).map(f => f.modified).sort().pop() || null;
   const cfg = { v:1, title:$('titleInput').value.trim() || 'CDモックアップ確認', slots,
-    plates, discMode:$('discMode')?.value || 'plate' };
+    plates, discMode:$('discMode')?.value || 'plate', updated };
   const url = location.origin + location.pathname + '#c=' + encodeConfig(cfg);
   $('shareUrl').value = url;
   setStatus(`<span class="ok">共有URLを作りました。</span>${nonDrive ? `\n※Drive以外の画像${nonDrive}件は含まれていません。` : ''}`);
@@ -1066,6 +1067,11 @@ function applySharedConfig(cfg){
   $('titleInput').value = cfg.title || 'CDモックアップ確認';
   $('pageTitle').textContent = cfg.title || 'CDモックアップ確認';
   document.title = cfg.title || 'CDモックアップ確認';
+  if (cfg.updated){
+    const d = new Date(cfg.updated);
+    $('updatedAt').textContent = '／ データ最終更新 ' +
+      d.toLocaleDateString('ja-JP') + ' ' + d.toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'});
+  }
   files = [];
   for (const s of SLOTS){
     const c = cfg.slots?.[s.id];
@@ -1408,6 +1414,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1033</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1036</div>
 </body>
 </html>
