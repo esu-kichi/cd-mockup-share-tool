@@ -194,6 +194,10 @@ const SLOTS = [
   { id:'p23',         label:'ブックレット p2-3', w:240, h:120 },
   { id:'p45',         label:'ブックレット p4-5', w:240, h:120 },
   { id:'p67',         label:'ブックレット p6-7', w:240, h:120 },
+  { id:'p89',         label:'ブックレット p8-9', w:240, h:120 },
+  { id:'p1011',       label:'ブックレット p10-11', w:240, h:120 },
+  { id:'p1213',       label:'ブックレット p12-13', w:240, h:120 },
+  { id:'p1415',       label:'ブックレット p14-15', w:240, h:120 },
 ];
 const slotById = Object.fromEntries(SLOTS.map(s => [s.id, s]));
 
@@ -328,6 +332,9 @@ function detectArtworkRect(img){
   };
   const [y0, y1] = bounds(rowCov, w), [x0, x1] = bounds(colCov, h);
   if (x0 < 0 || y0 < 0) return null;
+  // 正方形に近い絵柄でなければトンボ位置を優先する
+  const bw = (x1 - x0), bh = (y1 - y0);
+  if (Math.abs(Math.log(bw / bh)) > .12) return null;
   const cx = (x0 + x1) / 2 / w, cy = (y0 + y1) / 2 / h;
   const sideH = Math.min((x1 - x0) / w * (w / h), (y1 - y0) / h);
   const sideW = sideH / (w / h);
@@ -508,6 +515,8 @@ function regionForSheet(kind, slotId, det, fileName){
     const cols = bx.length - 1, rows = Math.max(1, by.length - 1);
     det.cols = cols; det.rows = rows;
     const cell = (c0, c1 = c0 + 1, extra = {}) => rect(bx[c0], bx[c1], by[0], by[1] ?? y1, extra);
+    const cellRC = (c, r) => rect(bx[c], bx[c+1], by[r], by[r+1] ?? y1);
+    const spreadParts = (a, b) => ({ ...a, parts:[a, b] });
     const pages = parseInt(String(fileName).match(/p(\d+)/i)?.[1] || '0', 10);
     const omote = kind === 'jacketOmote';
     if (cols <= 1) return omote ? (slotId === 'front' ? cell(0) : 'none')
@@ -515,6 +524,23 @@ function regionForSheet(kind, slotId, det, fileName){
     if (cols === 2){
       if (omote) return slotId === 'bookletBack' ? cell(0) : slotId === 'front' ? cell(1) : 'none';
       return slotId === 'p23' ? cell(0, 2) : 'none';
+    }
+    if (cols >= 4 && rows >= 2){
+      // 16P: omote上 P16/P1/P4/P13 下 P12/P5/P8/P9
+      //      ura  上 P14/P3/P2/P15 下 P10/P7/P6/P11
+      if (omote){
+        if (slotId === 'bookletBack') return cellRC(0, 0);
+        if (slotId === 'front') return cellRC(1, 0);
+        if (slotId === 'p45') return spreadParts(cellRC(2, 0), cellRC(1, 1));
+        if (slotId === 'p89') return spreadParts(cellRC(2, 1), cellRC(3, 1));
+        if (slotId === 'p1213') return spreadParts(cellRC(0, 1), cellRC(3, 0));
+        return 'none';
+      }
+      if (slotId === 'p23') return spreadParts(cellRC(2, 0), cellRC(1, 0));
+      if (slotId === 'p67') return spreadParts(cellRC(2, 1), cellRC(1, 1));
+      if (slotId === 'p1011') return spreadParts(cellRC(0, 1), cellRC(3, 1));
+      if (slotId === 'p1415') return spreadParts(cellRC(0, 0), cellRC(3, 0));
+      return 'none';
     }
     // 3列以上: 左端=裏表紙、2列目=表紙（面付けの共通形）
     if (omote){
@@ -735,6 +761,10 @@ const BOOK_PAGES = [
   { label:'p2-3', left:['p23',0,.5], right:['p23',.5,.5] },
   { label:'p4-5', left:['p45',0,.5], right:['p45',.5,.5] },
   { label:'p6-7', left:['p67',0,.5], right:['p67',.5,.5] },
+  { label:'p8-9', left:['p89',0,.5], right:['p89',.5,.5] },
+  { label:'p10-11', left:['p1011',0,.5], right:['p1011',.5,.5] },
+  { label:'p12-13', left:['p1213',0,.5], right:['p1213',.5,.5] },
+  { label:'p14-15', left:['p1415',0,.5], right:['p1415',.5,.5] },
   { label:'裏表紙', left:['bookletBack',0,1], right:null },
 ];
 function bookTexture(spec){
@@ -745,10 +775,17 @@ function bookTexture(spec){
   tex.offset.x = off; tex.repeat.x = rep;
   return tex;
 }
+function bookPages(){
+  return BOOK_PAGES.filter(p => {
+    const spec = p.left || p.right;
+    return !spec || assign[spec[0]]?.fileId;
+  });
+}
 function gotoBook(dir){
-  const next = Math.max(0, Math.min(BOOK_PAGES.length - 1, bookPage + dir));
+  const pages = bookPages();
+  const next = Math.max(0, Math.min(pages.length - 1, bookPage + dir));
   if (next === bookPage || bookFlip || !bookScene){ bookPage = next; renderBooklet(); return; }
-  const cur = BOOK_PAGES[bookPage], nxt = BOOK_PAGES[next];
+  const cur = pages[bookPage], nxt = pages[next];
   const frontSpec = dir > 0 ? cur.right : nxt.right;
   const backSpec = dir > 0 ? nxt.left : cur.left;
   for (const [mesh, spec] of [[bookScene.leafFront, frontSpec], [bookScene.leafBack, backSpec]]){
@@ -832,7 +869,9 @@ function renderBooklet(keepFlip = false){
     });
     bookScene = { left, right, group, flipPivot, leafFront, leafBack };
   }
-  const page = BOOK_PAGES[bookPage];
+  const pages = bookPages();
+  bookPage = Math.min(bookPage, pages.length - 1);
+  const page = pages[bookPage];
   $('bookLabel').textContent = page.label;
   bookScene.group.scale.setScalar(1.18);
   if (!keepFlip) bookScene.group.position.x = !page.left ? -.71 : !page.right ? .71 : 0;
@@ -1448,6 +1487,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1042</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1059</div>
 </body>
 </html>
