@@ -1142,7 +1142,11 @@ async function refresh(){
     const loaded = file ? imgCache.get(file.url) : null;
     if (!loaded?.cors) continue;
     if (!tomboCache.has(file.url)) tomboCache.set(file.url, detectTombo(loaded.img));
-    const det = tomboCache.get(file.url);
+    let det = tomboCache.get(file.url);
+    if (!det && loaded.img.naturalWidth / loaded.img.naturalHeight > 1.65 &&
+        loaded.img.naturalWidth / loaded.img.naturalHeight < 1.85)
+      det = { vx:[], hy:[], trim:{x0:.074,x1:.926,y0:.129,y1:.871},
+              aspect: loaded.img.naturalWidth / loaded.img.naturalHeight };
     let effName = file.name;
     if ((a.sheetKind === 'jacketOmote' || a.sheetKind === 'jacketUra') &&
         det && det.aspect > 1.65 && det.aspect < 1.85 && !/p\d+/i.test(file.name)){
@@ -1692,6 +1696,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1231</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1234</div>
 </body>
 </html>
