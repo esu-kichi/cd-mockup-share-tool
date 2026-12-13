@@ -795,6 +795,26 @@ function renderBooklet(){
 function render2D(){
   const grid = $('grid2d'); grid.innerHTML = '';
   for (const slot of SLOTS){
+    if (slot.id === 'obiBack') continue;
+    if (slot.id === 'obiFront'){
+      // 帯表面は分割せず、裏+背+表の一体ストリップで表示
+      const zoom = ($('zoom2d')?.value || 100) / 100;
+      const cardH = Math.round(300 * zoom);
+      const back = slotCanvas.obiBack, front = slotCanvas.obiFront;
+      const combined = document.createElement('canvas');
+      combined.width = back.width + front.width; combined.height = back.height;
+      const cctx = combined.getContext('2d');
+      cctx.drawImage(back, 0, 0); cctx.drawImage(front, back.width, 0);
+      const cardW = Math.round(cardH * combined.width / combined.height);
+      const card = document.createElement('div'); card.className = 'card2d';
+      card.innerHTML = `
+        <div class="frame" style="width:min(${cardW}px,100%);height:${cardH}px">
+          <img src="${combined.toDataURL('image/jpeg', .9)}" alt="帯・表面">
+        </div>
+        <div class="cap">帯・表面</div>`;
+      grid.appendChild(card);
+      continue;
+    }
     const a = assign[slot.id];
     const file = files.find(f => f.id === a.fileId);
     const loaded = file ? imgCache.get(file.url) : null;
@@ -822,6 +842,26 @@ async function refresh(){
   detectionNotes = [];
   const noted = new Set();
   for (const slot of SLOTS){
+    if (slot.id === 'obiBack') continue;
+    if (slot.id === 'obiFront'){
+      // 帯表面は分割せず、裏+背+表の一体ストリップで表示
+      const zoom = ($('zoom2d')?.value || 100) / 100;
+      const cardH = Math.round(300 * zoom);
+      const back = slotCanvas.obiBack, front = slotCanvas.obiFront;
+      const combined = document.createElement('canvas');
+      combined.width = back.width + front.width; combined.height = back.height;
+      const cctx = combined.getContext('2d');
+      cctx.drawImage(back, 0, 0); cctx.drawImage(front, back.width, 0);
+      const cardW = Math.round(cardH * combined.width / combined.height);
+      const card = document.createElement('div'); card.className = 'card2d';
+      card.innerHTML = `
+        <div class="frame" style="width:min(${cardW}px,100%);height:${cardH}px">
+          <img src="${combined.toDataURL('image/jpeg', .9)}" alt="帯・表面">
+        </div>
+        <div class="cap">帯・表面</div>`;
+      grid.appendChild(card);
+      continue;
+    }
     const a = assign[slot.id];
     if (!a.sheetKind || !a.fileId) continue;
     const file = files.find(f => f.id === a.fileId);
