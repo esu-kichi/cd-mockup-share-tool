@@ -1681,6 +1681,7 @@ function wireEvents(){
   });
   $('discMode').addEventListener('change', () => refresh());
   $('pageCount').addEventListener('change', async () => {
+    bookPage = 0; bookFlip = null;
     for (const s of SLOTS){ assign[s.id].fileId = ''; assign[s.id].region = null; assign[s.id].sheetKind = null; }
     autoAssign(); await refresh();
   });
@@ -1746,6 +1747,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1253</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1254</div>
 </body>
 </html>
