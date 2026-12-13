@@ -527,7 +527,7 @@ function regionForSheet(kind, slotId, det, fileName){
     return { x:cx - sideW/2, y:cy - sideH/2, w:sideW, h:sideH, trim:true };
   }
   if (kind === 'inlayBack' || kind === 'inlayFront')
-    return rect(x0, x1, y0 - .008, y1 - .008);
+    return rect(x0, x1, y0 - .016, y1 - .016);
   if (kind === 'capUra') return rect(x0, x1);
   if (kind === 'capOmote'){
     // 折り目トンボ: 内側の線のうち最外2本が 表|背 と 背|裏 の折り（中央はセンターマーク）
@@ -1641,6 +1641,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1132</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1133</div>
 </body>
 </html>
