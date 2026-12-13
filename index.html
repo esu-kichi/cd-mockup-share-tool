@@ -893,6 +893,14 @@ function autoAssign(){
   }
   return unassigned;
 }
+function dataKindLabel(){
+  const pre = files.some(f => /p\d{1,2}\s*[-_~]\s*p?\d{1,2}/i.test(f.name) && !/jacket/i.test(f.name));
+  const post = SLOTS.some(s => ['jacketOmote','jacketUra'].includes(assign[s.id].sheetKind));
+  if (pre && post) return 'データ種別: 面付け前＋面付け後混在';
+  if (pre) return 'データ種別: 面付け前';
+  if (post) return 'データ種別: 面付け後';
+  return 'データ種別: 不明';
+}
 function assignmentSummary(){
   return SLOTS.filter(s => assign[s.id].fileId)
     .map(s => `${s.label} ← ${files.find(f => f.id === assign[s.id].fileId)?.name || ''}`)
@@ -1192,7 +1200,7 @@ async function loadDriveFolder(){
     for (const s of SLOTS){ assign[s.id].fileId = ''; assign[s.id].region = null; assign[s.id].sheetKind = null; }
     const unassigned = autoAssign();
     await refresh();
-    setStatus(`<span class="ok">画像${files.length}件を読み込み、名前から類推して割り当てました。</span>\n${esc(assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}${detectionNotes.length ? '\n' + esc(detectionNotes.join('\n')) : ''}`);
+    setStatus(`<span class="ok">画像${files.length}件を読み込み、名前から類推して割り当てました。</span>\n${esc(dataKindLabel() + '\n' + assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}${detectionNotes.length ? '\n' + esc(detectionNotes.join('\n')) : ''}`);
   }catch(e){
     setStatus(`<span class="warn">読み込み失敗：${esc(e.message)}</span>\nフォルダの共有設定とAPIキーの制限（Drive API有効化・リファラー）を確認してください。`);
   }
@@ -1210,7 +1218,7 @@ async function loadLocalFiles(list){
   for (const s of SLOTS){ assign[s.id].fileId = ''; assign[s.id].region = null; assign[s.id].sheetKind = null; }
   const unassigned = autoAssign();
   await refresh();
-  setStatus(`<span class="ok">ローカル画像を読み込み、名前から類推して割り当てました。</span>\n${esc(assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}${detectionNotes.length ? '\n' + esc(detectionNotes.join('\n')) : ''}\n※ローカル画像は共有URLに含められません（確認用）。`);
+  setStatus(`<span class="ok">ローカル画像を読み込み、名前から類推して割り当てました。</span>\n${esc(dataKindLabel() + '\n' + assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}${detectionNotes.length ? '\n' + esc(detectionNotes.join('\n')) : ''}\n※ローカル画像は共有URLに含められません（確認用）。`);
 }
 
 /* ---------- デモ画像 ---------- */
@@ -1662,6 +1670,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1154</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1156</div>
 </body>
 </html>
