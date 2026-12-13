@@ -198,6 +198,8 @@ const SLOTS = [
   { id:'p1011',       label:'ブックレット p10-11', w:240, h:120 },
   { id:'p1213',       label:'ブックレット p12-13', w:240, h:120 },
   { id:'p1415',       label:'ブックレット p14-15', w:240, h:120 },
+  { id:'p4',          label:'ブックレット p4', w:120, h:120 },
+  { id:'p5',          label:'ブックレット p5', w:120, h:120 },
 ];
 const slotById = Object.fromEntries(SLOTS.map(s => [s.id, s]));
 
@@ -235,7 +237,9 @@ function inferFile(name, width, height, isFree){
     const targets = REGIONS[key].map(([slot, region]) => [slot, region, key]);
     const pages = parseInt(n.match(/p(\d+)/)?.[1] || '0', 10);
     if ((key === 'jacketOmote' || key === 'jacketUra') && (pages > 8 || (ratio && ratio < 2.2))){
-      const extra = key === 'jacketOmote' ? ['p89','p1213'] : ['p1011','p1415'];
+      const extra = pages === 6
+        ? (key === 'jacketOmote' ? ['p5'] : ['p4'])
+        : (key === 'jacketOmote' ? ['p89','p1213'] : ['p1011','p1415']);
       for (const slot of extra) targets.push([slot, null, key]);
     }
     return { targets };
@@ -536,14 +540,26 @@ function regionForSheet(kind, slotId, det, fileName){
     det.cols = cols; det.rows = rows;
     const cell = (c0, c1 = c0 + 1, extra = {}) => rect(bx[c0], bx[c1], by[0], by[1] ?? y1, extra);
     const cellRC = (c, r) => rect(bx[c], bx[c+1], by[r], by[r+1] ?? y1);
-    const spreadParts = (a, b) => ({ ...a, parts:[a, b] });
     const pages = parseInt(String(fileName).match(/p(\d+)/i)?.[1] || '0', 10);
+    const spreadParts = (a, b) => ({ ...a, parts:[a, b] });
     const omote = kind === 'jacketOmote';
     if (cols <= 1) return omote ? (slotId === 'front' ? cell(0) : 'none')
                                 : (slotId === 'bookletBack' ? cell(0) : 'none');
     if (cols === 2){
       if (omote) return slotId === 'bookletBack' ? cell(0) : slotId === 'front' ? cell(1) : 'none';
       return slotId === 'p23' ? cell(0, 2) : 'none';
+    }
+    if (pages === 6 && cols === 3){
+      // 巻き折り: omote P5/P6(裏表紙)/P1(表紙)、ura P2/P3/P4
+      if (omote){
+        if (slotId === 'front') return cell(2);
+        if (slotId === 'bookletBack') return cell(1);
+        if (slotId === 'p5') return cell(0);
+        return 'none';
+      }
+      if (slotId === 'p23') return cell(0, 2);
+      if (slotId === 'p4') return cell(2);
+      return 'none';
     }
     if (cols >= 4 && rows >= 2){
       // 16P: omote上 P16/P1/P4/P13 下 P12/P5/P8/P9
@@ -796,6 +812,12 @@ function bookTexture(spec){
   return tex;
 }
 function bookPages(){
+  if (assign.p4?.fileId && assign.p5?.fileId){
+    return BOOK_PAGES
+      .filter(p => !['p4-5','p6-7','p8-9','p10-11','p12-13','p14-15'].includes(p.label))
+      .flatMap(p => p.label === '裏表紙'
+        ? [{ label:'p4-5', left:['p4',0,1], right:['p5',0,1] }, p] : [p]);
+  }
   return BOOK_PAGES.filter(p => {
     const spec = p.left || p.right;
     return !spec || assign[spec[0]]?.fileId;
@@ -1508,6 +1530,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1106</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1112</div>
 </body>
 </html>
