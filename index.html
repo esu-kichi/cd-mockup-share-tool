@@ -1134,6 +1134,9 @@ function renderBooklet(keepFlip = false){
   const page = pages[bookPage];
   $('bookLabel').textContent = page.label;
   bookScene.group.scale.setScalar(1.18);
+  const tilt = pages.length === 2 ? 0 : .14;
+  bookScene.left.parent.rotation.y = tilt;
+  bookScene.right.parent.rotation.y = -tilt;
   if (!keepFlip) bookScene.group.position.x = !page.left ? -.71 : !page.right ? .71 : 0;
   for (const [mesh, spec] of [[bookScene.left, page.left], [bookScene.right, page.right]]){
     mesh.visible = !!spec;
@@ -1845,6 +1848,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1353</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1355</div>
 </body>
 </html>
