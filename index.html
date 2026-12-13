@@ -1295,7 +1295,7 @@ async function refresh(){
       det = { vx:[], hy:[], trim:{x0:.074,x1:.926,y0:.129,y1:.871},
               aspect: loaded.img.naturalWidth / loaded.img.naturalHeight };
     let effName = file.name;
-    const pc = parseInt($('pageCount')?.value || '0', 10);
+    const pc = parseInt($('pageCount')?.value || '0', 10) || detectedPages;
     if (pc && (a.sheetKind === 'jacketOmote' || a.sheetKind === 'jacketUra'))
       effName = `p${pc}-` + file.name;
     if ((a.sheetKind === 'jacketOmote' || a.sheetKind === 'jacketUra') &&
@@ -1855,6 +1855,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.14-0741</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.14-0742</div>
 </body>
 </html>
