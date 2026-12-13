@@ -902,12 +902,16 @@ function autoAssign(){
   }
   return unassigned;
 }
+let detectedPages = 0;
 function dataKindLabel(){
   const pre = files.some(f => /p\d{1,2}\s*[-_~]\s*p?\d{1,2}/i.test(f.name) && !/jacket/i.test(f.name));
   const post = SLOTS.some(s => ['jacketOmote','jacketUra'].includes(assign[s.id].sheetKind));
-  if (pre && post) return 'データ種別: 面付け前＋面付け後混在';
-  if (pre) return 'データ種別: 面付け前';
-  if (post) return 'データ種別: 面付け後';
+  const pc = parseInt(document.getElementById('pageCount')?.value || '0', 10);
+  const pg = pc || detectedPages;
+  const pgLabel = pg ? `／${pg}Pとして表示` : '';
+  if (pre && post) return 'データ種別: 面付け前＋面付け後混在' + pgLabel;
+  if (pre) return 'データ種別: 面付け前' + pgLabel;
+  if (post) return 'データ種別: 面付け後' + pgLabel;
   return 'データ種別: 不明';
 }
 function assignmentSummary(){
@@ -1101,10 +1105,10 @@ function render2D(){
     (order.indexOf(b.id) < 0 ? 99 : order.indexOf(b.id)));
   for (const slot of sorted){
     if (slot.id === 'obiBack') continue;
-    if (slot.id === 'p23' && assign.p2?.fileId && assign.p3?.fileId && !assign.p23.fileId){
+    if (slot.id === 'p23' && assign.p2?.fileId && assign.p3?.fileId && !assign.p23.region){
       pairCard('p2','p3','ブックレット p2-3'); continue;
     }
-    if (slot.id === 'p1011' && assign.p10?.fileId && assign.p11?.fileId && !assign.p1011.fileId){
+    if (slot.id === 'p1011' && assign.p10?.fileId && assign.p11?.fileId && !assign.p1011.region){
       pairCard('p10','p11','ブックレット p10-11'); continue;
     }
     if (!assign[slot.id]?.fileId) continue;
@@ -1206,8 +1210,8 @@ async function refresh(){
         return n / t;
       };
       const topL = cov(40,190,50,105), topR = cov(210,360,50,105);
-      if (Math.min(topL, topR) < .04 && Math.max(topL, topR) > .08) effName = 'p12-' + file.name;
-      else effName = 'p16-' + file.name;
+      if (Math.min(topL, topR) < .04 && Math.max(topL, topR) > .08){ effName = 'p12-' + file.name; detectedPages = 12; }
+      else { effName = 'p16-' + file.name; detectedPages = 16; }
     }
     let region = regionForSheet(a.sheetKind, slot.id, det, effName);
     if (slot.id === 'disc'){
@@ -1742,6 +1746,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1246</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1250</div>
 </body>
 </html>
