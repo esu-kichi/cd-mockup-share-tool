@@ -1004,10 +1004,9 @@ function bookPages(){
 }
 function gotoBook(dir){
   const pages = bookPages();
-  if (pages.length === 2 && bookScene && !bookFlip){
-    bookScene.group.position.x = 0;
-    bookScene.left.position.x = 0; bookScene.right.position.x = 0;
-    bookFlip = { t:0, dir:1, spin:true, swapped:false };
+  if (pages.length === 2){
+    bookPage = bookPage ? 0 : 1;
+    renderBooklet();
     return;
   }
   const next = Math.max(0, Math.min(pages.length - 1, bookPage + dir));
@@ -1824,6 +1823,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1331</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1333</div>
 </body>
 </html>
