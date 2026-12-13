@@ -160,7 +160,15 @@
         <div class="grid2d" id="grid2d"></div>
       </div>
       <div id="viewBooklet" class="hidden">
-        <div class="grid2d" id="gridBooklet"></div>
+        <div id="stageBooklet" style="position:relative;height:min(68vh,640px);border-radius:12px;overflow:hidden;background:radial-gradient(120% 120% at 50% 20%,#ffffff 0%,#e8e8ec 55%,#d9d9df 100%)"></div>
+        <div class="controls3d">
+          <div class="grp">
+            <button id="bookPrev" class="small">← 前へ</button>
+            <span id="bookLabel">表紙</span>
+            <button id="bookNext" class="small">次へ →</button>
+          </div>
+          <span class="note">ドラッグで回転、クリックでページ送り</span>
+        </div>
       </div>
     </section>
   </div>
@@ -678,18 +686,70 @@ function assignmentSummary(){
 }
 
 /* ---------- 2D表示 ---------- */
+let bookScene = null, bookPage = 0;
+const BOOK_PAGES = [
+  { label:'表紙', left:null, right:['front',0,1] },
+  { label:'p2-3', left:['p23',0,.5], right:['p23',.5,.5] },
+  { label:'p4-5', left:['p45',0,.5], right:['p45',.5,.5] },
+  { label:'裏表紙', left:['bookletBack',0,1], right:null },
+];
+function bookTexture(spec){
+  if (!spec) return null;
+  const [id, off, rep] = spec;
+  const tex = new THREE.CanvasTexture(slotCanvas[id]);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.offset.x = off; tex.repeat.x = rep;
+  return tex;
+}
 function renderBooklet(){
-  const grid = $('gridBooklet'); if (!grid) return; grid.innerHTML = '';
-  for (const id of ['front','p23','p45','bookletBack']){
-    const slot = SLOTS.find(x => x.id === id);
-    const card = document.createElement('div'); card.className = 'card2d';
-    const maxW = slot.w >= 200 ? 520 : 300;
-    card.innerHTML = `
-      <div class="frame" style="width:${maxW}px;aspect-ratio:${slot.w}/${slot.h}">
-        <img src="${slotCanvas[slot.id].toDataURL('image/jpeg', .9)}" alt="${slot.label}">
-      </div>
-      <div class="cap">${slot.label}</div>`;
-    grid.appendChild(card);
+  const stage = $('stageBooklet'); if (!stage) return;
+  if (!bookScene){
+    const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    stage.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, 1, .1, 100);
+    camera.position.set(.6, .5, 3.4);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.minDistance = 1.6; controls.maxDistance = 7;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9aa5, 1.4));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    sun.position.set(2.5, 3.5, 4); scene.add(sun);
+    const group = new THREE.Group(); scene.add(group);
+    const mkPage = side => {
+      const pivot = new THREE.Group(); group.add(pivot);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2),
+        new THREE.MeshStandardMaterial({ roughness:.65, side:THREE.DoubleSide }));
+      mesh.position.x = side * .6; pivot.add(mesh);
+      pivot.rotation.y = side * -.14;
+      return mesh;
+    };
+    const left = mkPage(-1), right = mkPage(1);
+    const resize = () => {
+      const w = stage.clientWidth || 600, h = stage.clientHeight || 480;
+      renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+    };
+    new ResizeObserver(resize).observe(stage); resize();
+    let downPos = null;
+    renderer.domElement.addEventListener('pointerdown', e => { downPos = [e.clientX, e.clientY]; });
+    renderer.domElement.addEventListener('pointerup', e => {
+      if (!downPos) return;
+      const moved = Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]);
+      downPos = null;
+      if (moved <= 6){ bookPage = Math.min(BOOK_PAGES.length - 1, bookPage + 1); renderBooklet(); }
+    });
+    renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+    bookScene = { left, right };
+  }
+  const page = BOOK_PAGES[bookPage];
+  $('bookLabel').textContent = page.label;
+  for (const [mesh, spec] of [[bookScene.left, page.left], [bookScene.right, page.right]]){
+    mesh.visible = !!spec;
+    if (spec){
+      if (mesh.material.map) mesh.material.map.dispose();
+      mesh.material.map = bookTexture(spec);
+      mesh.material.needsUpdate = true;
+    }
   }
 }
 function render2D(){
@@ -1120,7 +1180,9 @@ function wireEvents(){
   };
   $('tab3d').addEventListener('click', () => setTab('tab3d'));
   $('tab2d').addEventListener('click', () => setTab('tab2d'));
-  $('tabBooklet').addEventListener('click', () => setTab('tabBooklet'));
+  $('tabBooklet').addEventListener('click', () => { setTab('tabBooklet'); renderBooklet(); });
+  $('bookPrev').addEventListener('click', () => { bookPage = Math.max(0, bookPage - 1); renderBooklet(); });
+  $('bookNext').addEventListener('click', () => { bookPage = Math.min(BOOK_PAGES.length - 1, bookPage + 1); renderBooklet(); });
   const lightPresets = [
     ['右上', [2.5, 3.5, 4]], ['左上', [-2.5, 3.5, 4]],
     ['正面', [0, 1.2, 5]], ['右横', [5, .8, 1.5]], ['左横', [-5, .8, 1.5]],
