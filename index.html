@@ -876,7 +876,9 @@ function syncSlotUI(){
 function autoAssign(){
   const unassigned = [];
   const plates = [];
-  for (const f of files){
+  const ordered = [...files].sort((a,b) =>
+    (/omote|表/.test(a.name) ? 0 : 1) - (/omote|表/.test(b.name) ? 0 : 1));
+  for (const f of ordered){
     const r = inferFile(f.name, f.width, f.height, slot => !assign[slot].fileId);
     if (r.plate){ plates.push({ id:f.id, n:r.plate }); continue; }
     if (r.skip) continue;
@@ -1748,6 +1750,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1258</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1301</div>
 </body>
 </html>
