@@ -256,7 +256,8 @@ function inferFile(name, width, height, isFree){
     let targets = REGIONS[key].map(([slot, region]) => [slot, region, key]);
     if (key === 'jacketUra' && ratio && ratio > 1.65 && ratio < 1.85)
       targets = targets.filter(([slot]) => slot !== 'p67' && slot !== 'p23');
-    if (key === 'jacketOmote' && ratio && ratio > 1.65 && ratio < 1.85)
+    if (key === 'jacketOmote' && ratio && ratio > 1.65 && ratio < 1.85 &&
+        parseInt(document.getElementById('pageCount')?.value || '0', 10) === 12)
       targets = targets.filter(([slot]) => slot !== 'p45');
     const pages = parseInt(document.getElementById('pageCount')?.value || '0', 10) ||
       parseInt(n.match(/p(\d+)/)?.[1] || '0', 10);
@@ -265,6 +266,8 @@ function inferFile(name, width, height, isFree){
         ? (key === 'jacketOmote' ? ['p5'] : ['p4'])
         : pages === 12
         ? (key === 'jacketOmote' ? ['p3','p67','p10'] : ['p2','p45','p89','p11'])
+        : pages === 16
+        ? (key === 'jacketOmote' ? ['p45','p89','p1213'] : ['p23','p67','p1011','p1415'])
         : (key === 'jacketOmote' ? ['p89','p1213','p3','p67','p10'] : ['p1011','p1415','p2','p45','p89','p11','p23','p67']);
       for (const slot of extra) targets.push([slot, null, key]);
     }
@@ -1753,6 +1756,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1305</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1306</div>
 </body>
 </html>
