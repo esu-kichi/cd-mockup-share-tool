@@ -1091,7 +1091,7 @@ function applyObiLayout(){
   obiPlanes.front.position.set(-W/2 + fw/2, 0, D/2 + .003);
   obiPlanes.back.scale.set(bw, obiH, 1);
   obiPlanes.back.position.set(-W/2 + bw/2, 0, -D/2 - .003);
-  obiPlanes.spine.scale.set(spineMm / 100, obiH, 1);
+  obiPlanes.spine.scale.set(D + .006, obiH, 1);
   const entries = matMap['obiFront'] || [];
   if (entries[0]){ entries[0].offsetX = spineMm / (frontMm + spineMm); entries[0].repeatX = frontMm / (frontMm + spineMm); }
   if (entries[1]){ entries[1].offsetX = 0; entries[1].repeatX = spineMm / (frontMm + spineMm); }
