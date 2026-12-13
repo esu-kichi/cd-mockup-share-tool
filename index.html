@@ -907,7 +907,8 @@ function dataKindLabel(){
   const pre = files.some(f => /p\d{1,2}\s*[-_~]\s*p?\d{1,2}/i.test(f.name) && !/jacket/i.test(f.name));
   const post = SLOTS.some(s => ['jacketOmote','jacketUra'].includes(assign[s.id].sheetKind));
   const pc = parseInt(document.getElementById('pageCount')?.value || '0', 10);
-  const pg = pc || detectedPages;
+  const pg = pc || detectedPages ||
+    Math.max(0, ...files.map(f => parseInt(f.name.match(/p(\d+)-jacket/i)?.[1] || '0', 10)));
   const pgLabel = pg ? `／${pg}Pとして表示` : '';
   if (pre && post) return 'データ種別: 面付け前＋面付け後混在' + pgLabel;
   if (pre) return 'データ種別: 面付け前' + pgLabel;
@@ -1747,6 +1748,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1254</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1256</div>
 </body>
 </html>
