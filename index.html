@@ -937,6 +937,8 @@ function autoAssign(){
     }
     if (!placed) unassigned.push(f.name);
   }
+  if ($('discMode')) $('discMode').value = plates.length ? 'plate' : 'normal';
+  if (!plates.length) assign.disc.plates = [];
   if (plates.length){
     plates.sort((a,b) => a.n - b.n);
     assign.disc.plates = plates.slice(0, 4).map(p => p.id);
@@ -1849,6 +1851,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1412</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1414</div>
 </body>
 </html>
