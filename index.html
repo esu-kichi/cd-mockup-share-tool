@@ -728,7 +728,7 @@ function assignmentSummary(){
 }
 
 /* ---------- 2D表示 ---------- */
-let bookScene = null, bookPage = 0;
+let bookScene = null, bookPage = 0, bookFlip = null;
 const BOOK_PAGES = [
   { label:'表紙', left:null, right:['front',0,1] },
   { label:'p2-3', left:['p23',0,.5], right:['p23',.5,.5] },
@@ -744,7 +744,26 @@ function bookTexture(spec){
   tex.offset.x = off; tex.repeat.x = rep;
   return tex;
 }
-function renderBooklet(){
+function gotoBook(dir){
+  const next = Math.max(0, Math.min(BOOK_PAGES.length - 1, bookPage + dir));
+  if (next === bookPage || bookFlip || !bookScene){ bookPage = next; renderBooklet(); return; }
+  const cur = BOOK_PAGES[bookPage], nxt = BOOK_PAGES[next];
+  const frontSpec = dir > 0 ? cur.right : nxt.right;
+  const backSpec = dir > 0 ? nxt.left : cur.left;
+  for (const [mesh, spec] of [[bookScene.leafFront, frontSpec], [bookScene.leafBack, backSpec]]){
+    if (mesh.material.map) mesh.material.map.dispose();
+    mesh.material.map = bookTexture(spec);
+    mesh.material.needsUpdate = true;
+  }
+  const xOf = p => !p.left ? -.71 : !p.right ? .71 : 0;
+  bookFlip = { t:0, dir, fromX:xOf(cur), toX:xOf(nxt) };
+  bookScene.flipPivot.visible = true;
+  bookScene.flipPivot.rotation.y = dir > 0 ? 0 : -Math.PI;
+  // めくる葉の下は次の見開きを表示
+  bookPage = next;
+  renderBooklet(true);
+}
+function renderBooklet(keepFlip = false){
   const stage = $('stageBooklet'); if (!stage) return;
   if (!bookScene){
     const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
@@ -769,6 +788,15 @@ function renderBooklet(){
       return mesh;
     };
     const left = mkPage(-1), right = mkPage(1);
+    const flipPivot = new THREE.Group(); group.add(flipPivot);
+    const mkLeaf = z => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2),
+        new THREE.MeshStandardMaterial({ roughness:.65, side:THREE.FrontSide }));
+      m.position.set(.6, 0, z); flipPivot.add(m); return m;
+    };
+    const leafFront = mkLeaf(.002), leafBack = mkLeaf(-.002);
+    leafBack.rotation.y = Math.PI;
+    flipPivot.visible = false;
     const resize = () => {
       const w = stage.clientWidth || 600, h = stage.clientHeight || 480;
       renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -783,17 +811,25 @@ function renderBooklet(){
       if (moved <= 6){
         const rect = renderer.domElement.getBoundingClientRect();
         const dir = (e.clientX - rect.left) < rect.width / 2 ? -1 : 1;
-        bookPage = Math.max(0, Math.min(BOOK_PAGES.length - 1, bookPage + dir));
-        renderBooklet();
+        gotoBook(dir);
       }
     });
-    renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
-    bookScene = { left, right, group };
+    renderer.setAnimationLoop(() => {
+      if (bookFlip){
+        bookFlip.t = Math.min(1, bookFlip.t + .035);
+        const e = bookFlip.t < .5 ? 2*bookFlip.t*bookFlip.t : 1 - Math.pow(-2*bookFlip.t + 2, 2) / 2;
+        flipPivot.rotation.y = bookFlip.dir > 0 ? -Math.PI * e : -Math.PI * (1 - e);
+        group.position.x = bookFlip.fromX + (bookFlip.toX - bookFlip.fromX) * e;
+        if (bookFlip.t >= 1){ bookFlip = null; flipPivot.visible = false; renderBooklet(); }
+      }
+      controls.update(); renderer.render(scene, camera);
+    });
+    bookScene = { left, right, group, flipPivot, leafFront, leafBack };
   }
   const page = BOOK_PAGES[bookPage];
   $('bookLabel').textContent = page.label;
   bookScene.group.scale.setScalar(1.18);
-  bookScene.group.position.x = !page.left ? -.71 : !page.right ? .71 : 0;
+  if (!keepFlip) bookScene.group.position.x = !page.left ? -.71 : !page.right ? .71 : 0;
   for (const [mesh, spec] of [[bookScene.left, page.left], [bookScene.right, page.right]]){
     mesh.visible = !!spec;
     if (spec){
@@ -1290,8 +1326,8 @@ function wireEvents(){
   $('tab3d').addEventListener('click', () => setTab('tab3d'));
   $('tab2d').addEventListener('click', () => setTab('tab2d'));
   $('tabBooklet').addEventListener('click', () => { setTab('tabBooklet'); renderBooklet(); });
-  $('bookPrev').addEventListener('click', () => { bookPage = Math.max(0, bookPage - 1); renderBooklet(); });
-  $('bookNext').addEventListener('click', () => { bookPage = Math.min(BOOK_PAGES.length - 1, bookPage + 1); renderBooklet(); });
+  $('bookPrev').addEventListener('click', () => gotoBook(-1));
+  $('bookNext').addEventListener('click', () => gotoBook(1));
   const lightPresets = [
     ['正面', [0, 1.2, 5]], ['右上', [2.5, 3.5, 4]], ['左上', [-2.5, 3.5, 4]],
     ['右横', [5, .8, 1.5]], ['左横', [-5, .8, 1.5]],
