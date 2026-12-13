@@ -819,9 +819,11 @@ function render2D(){
       if (oloaded?.cors && rBack && rFront){
         // 裏面印刷と同じく、元シートの仕上がり矩形をそのまま切り抜く
         const img = oloaded.img;
-        const ux = Math.min(rBack.x, rFront.x), uy = Math.min(rBack.y, rFront.y);
+        const ux = Math.min(rBack.x, rFront.x);
+        let uy = Math.min(rBack.y, rFront.y);
         const uw = Math.max(rBack.x + rBack.w, rFront.x + rFront.w) - ux;
-        const uh = Math.max(rBack.y + rBack.h, rFront.y + rFront.h) - uy;
+        let uh = Math.max(rBack.y + rBack.h, rFront.y + rFront.h) - uy;
+        uy -= uh * .025; uh *= 1.05; // 上下に塗り足し分の余白を含める
         combined.width = Math.round(uw * img.naturalWidth);
         combined.height = Math.round(uh * img.naturalHeight);
         cctx.drawImage(img, ux*img.naturalWidth, uy*img.naturalHeight,
