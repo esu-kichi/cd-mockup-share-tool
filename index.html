@@ -147,9 +147,10 @@
             <label><input type="checkbox" id="spinDisc"> 盤面を回す</label>
             <label><input type="checkbox" id="obiToggle" checked> 帯</label>
             <label><input type="checkbox" id="discToggle" checked> 盤面</label>
-            <label><input type="checkbox" id="glossToggle" checked> 艶</label>
+            <label>盤面 <select id="discMode" style="width:auto"><option value="plate">版ver</option><option value="normal">通常ver</option></select></label>
           </div>
           <div class="grp">
+            <button id="lightCycle" class="small">光源：右上</button>
             <button id="resetView" class="small">視点を戻す</button>
             <button id="snapshot" class="small">PNG保存</button>
           </div>
@@ -560,7 +561,7 @@ function makeSlotCanvas(slot){
   cw /= a.zoom; ch /= a.zoom;
   const cx = sx + (sw - cw) / 2 + (a.x / 100) * Math.max(0, sw - cw) / 2;
   const cy = sy + (sh - ch) / 2 + (a.y / 100) * Math.max(0, sh - ch) / 2;
-  if (slot.circle && a.plates?.length){
+  if (slot.circle && a.plates?.length && $('discMode')?.value !== 'normal'){
     // 版を重ねる（白地版は乗算、黒地版はスクリーン）
     for (const pid of a.plates){
       const pf = files.find(f => f.id === pid);
@@ -572,14 +573,7 @@ function makeSlotCanvas(slot){
         psx = a.region.x * psw; psy = a.region.y * psh;
         psw = a.region.w * pimg.naturalWidth; psh = a.region.h * pimg.naturalHeight;
       }
-      const probe = document.createElement('canvas'); probe.width = probe.height = 1;
-      const pctx = probe.getContext('2d', { willReadFrequently:true });
-      pctx.drawImage(pimg, psx, psy, 1, 1, 0, 0, 1, 1);
-      const corner = pctx.getImageData(0, 0, 1, 1).data;
-      const dark = (corner[0] + corner[1] + corner[2]) / 3 < 128;
-      ctx.globalCompositeOperation = dark ? 'screen' : 'multiply';
       ctx.drawImage(pimg, psx, psy, psw, psh, 0, 0, W, H);
-      ctx.globalCompositeOperation = 'source-over';
     }
   } else if (a.region?.flipHalves){
     // 面付け順（P3|P2）を読み順（P2|P3）に並べ替える
@@ -589,7 +583,7 @@ function makeSlotCanvas(slot){
     ctx.drawImage(img, cx, cy, cw, ch, 0, 0, W, H);
   }
 
-  if (slot.circle && a.plates?.length){
+  if (slot.circle && a.plates?.length && $('discMode')?.value !== 'normal'){
     const g = ctx.createConicGradient ? ctx.createConicGradient(0, W/2, H/2) : ctx.createLinearGradient(0,0,W,H);
     for (const [o,c] of [[0,'#d9d9e2'],[.18,'#f3d9e8'],[.36,'#d9ecf5'],[.54,'#e8f3d9'],[.72,'#f5ecd2'],[.9,'#e2d9f3'],[1,'#d9d9e2']])
       g.addColorStop(o, c);
@@ -886,7 +880,7 @@ function applySharedConfig(cfg){
 }
 
 /* ---------- 3D ---------- */
-let renderer, scene, camera, controls, lidGroup, obiGroup, discGroup, plasticMats = [];
+let renderer, scene, camera, controls, lidGroup, obiGroup, discGroup, plasticMats = [], sunLight = null;
 let obiPlanes = null, obiLayout = { frontMm:15, spineMm:10.6, backMm:30 };
 function applyObiLayout(){
   if (!obiPlanes) return;
@@ -941,7 +935,7 @@ function init3D(){
   controls.maxPolarAngle = Math.PI * .72;
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9aa5, 1.4));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.9);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.9); sunLight = sun;
   sun.position.set(2.5, 3.5, 4); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   scene.add(sun);
@@ -957,7 +951,8 @@ function init3D(){
   const W = 1.42, H = 1.25, D = .104;
   const caseGroup = new THREE.Group(); scene.add(caseGroup);
   const plastic = new THREE.MeshPhysicalMaterial({
-    color:0xffffff, transparent:true, opacity:.15, roughness:.08, metalness:0,
+    color:0xffffff, transparent:true, opacity:.13, roughness:.05, metalness:0,
+    clearcoat:.8, clearcoatRoughness:.12,
     side:THREE.DoubleSide, depthWrite:false });
   const plasticEdge = plastic.clone(); plasticEdge.opacity = .38;
   plasticMats = [plastic, plasticEdge];
@@ -1087,13 +1082,6 @@ function init3D(){
     const obiOpacity = Math.max(0, 1 - openAmount * 4);
     obiGroup.visible = $('obiToggle').checked && obiOpacity > .02;
     discGroup.visible = $('discToggle').checked;
-    const gloss = $('glossToggle').checked;
-    for (const m of plasticMats){
-      m.roughness = gloss ? .05 : .35;
-      m.clearcoat = gloss ? .8 : 0;
-      m.clearcoatRoughness = .12;
-      m.opacity = gloss ? (m === plasticMats[0] ? .13 : .34) : (m === plasticMats[0] ? .10 : .28);
-    }
     for (const m of obiMats) m.opacity = obiOpacity;
     if ($('spinDisc').checked) discGroup.rotation.z -= .012;
     controls.autoRotate = $('autoRotate').checked;
@@ -1133,6 +1121,18 @@ function wireEvents(){
   $('tab3d').addEventListener('click', () => setTab('tab3d'));
   $('tab2d').addEventListener('click', () => setTab('tab2d'));
   $('tabBooklet').addEventListener('click', () => setTab('tabBooklet'));
+  const lightPresets = [
+    ['右上', [2.5, 3.5, 4]], ['左上', [-2.5, 3.5, 4]],
+    ['正面', [0, 1.2, 5]], ['右横', [5, .8, 1.5]], ['左横', [-5, .8, 1.5]],
+  ];
+  let lightIdx = 0;
+  $('lightCycle').addEventListener('click', () => {
+    lightIdx = (lightIdx + 1) % lightPresets.length;
+    const [label, pos] = lightPresets[lightIdx];
+    if (sunLight) sunLight.position.set(...pos);
+    $('lightCycle').textContent = '光源：' + label;
+  });
+  $('discMode').addEventListener('change', () => refresh());
   $('toggleOpen').addEventListener('click', () => {
     targetOpen = targetOpen > .5 ? 0 : 1;
     $('toggleOpen').textContent = targetOpen ? 'ケースを閉じる' : 'ケースを開く';
