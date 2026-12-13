@@ -253,7 +253,7 @@ function inferFile(name, width, height, isFree){
         ? (key === 'jacketOmote' ? ['p5'] : ['p4'])
         : pages === 12
         ? (key === 'jacketOmote' ? ['p3','p67','p10'] : ['p2','p45','p89','p11'])
-        : (key === 'jacketOmote' ? ['p89','p1213'] : ['p1011','p1415']);
+        : (key === 'jacketOmote' ? ['p89','p1213','p3','p67','p10'] : ['p1011','p1415','p2','p45','p89','p11']);
       for (const slot of extra) targets.push([slot, null, key]);
     }
     return { targets };
@@ -1070,6 +1070,7 @@ function render2D(){
   for (const slot of SLOTS){
     if (slot.id === 'obiBack') continue;
     if (!assign[slot.id]?.fileId) continue;
+    if (assign[slot.id].sheetKind && !assign[slot.id].region) continue;
     if (slot.id === 'obiFront'){
       // 帯表面は分割せず、裏+背+表の一体ストリップで表示
       const zoom = ($('zoom2d')?.value || 100) / 100;
@@ -1142,12 +1143,33 @@ async function refresh(){
     if (!loaded?.cors) continue;
     if (!tomboCache.has(file.url)) tomboCache.set(file.url, detectTombo(loaded.img));
     const det = tomboCache.get(file.url);
-    let region = regionForSheet(a.sheetKind, slot.id, det, file.name);
+    let effName = file.name;
+    if ((a.sheetKind === 'jacketOmote' || a.sheetKind === 'jacketUra') &&
+        det && det.aspect > 1.65 && det.aspect < 1.85 && !/p\d+/i.test(file.name)){
+      // 12Pは上段の半分が空白
+      const cv = document.createElement('canvas'); cv.width = 400; cv.height = 230;
+      const cx2 = cv.getContext('2d', { willReadFrequently:true });
+      cx2.drawImage(loaded.img, 0, 0, 400, 230);
+      const d = cx2.getImageData(0, 0, 400, 230).data;
+      const cov = (x0,x1,y0,y1) => {
+        let n = 0, t = 0;
+        for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2){
+          const i = (y*400+x)*4; t++;
+          if ((d[i]+d[i+1]+d[i+2])/3 < 242) n++;
+        }
+        return n / t;
+      };
+      const topL = cov(40,190,35,105), topR = cov(210,360,35,105);
+      if (Math.min(topL, topR) < .02 && Math.max(topL, topR) > .05) effName = 'p12-' + file.name;
+      else effName = 'p16-' + file.name;
+    }
+    let region = regionForSheet(a.sheetKind, slot.id, det, effName);
     if (slot.id === 'disc'){
       const rect = detectArtworkRect(loaded.img);
       if (rect) region = rect;
     }
-    if (region && region !== 'none') a.region = region;
+    if (region === 'none') a.region = null;
+    else if (region) a.region = region;
     else if (!a.region && a.sheetKind){
       const fixed = (REGIONS[a.sheetKind] || []).find(([id]) => id === slot.id);
       if (fixed) a.region = fixed[1];
@@ -1670,6 +1692,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1224</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1231</div>
 </body>
 </html>
