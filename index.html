@@ -170,7 +170,7 @@
             <span id="bookLabel">表紙</span>
             <button id="bookNext" class="small">次へ →</button>
           </div>
-          <span class="note">クリックでページ送り</span>
+          <span class="note">左半分クリックで戻る、右半分で進む</span>
         </div>
       </div>
     </section>
@@ -769,7 +769,12 @@ function renderBooklet(){
       if (!downPos) return;
       const moved = Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]);
       downPos = null;
-      if (moved <= 6){ bookPage = Math.min(BOOK_PAGES.length - 1, bookPage + 1); renderBooklet(); }
+      if (moved <= 6){
+        const rect = renderer.domElement.getBoundingClientRect();
+        const dir = (e.clientX - rect.left) < rect.width / 2 ? -1 : 1;
+        bookPage = Math.max(0, Math.min(BOOK_PAGES.length - 1, bookPage + dir));
+        renderBooklet();
+      }
     });
     renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
     bookScene = { left, right, group };
@@ -1184,6 +1189,10 @@ function init3D(){
     if ($('spinDisc').checked) discGroup.rotation.z -= .012;
     controls.autoRotate = $('autoRotate').checked;
     controls.update();
+    if (sunLight){
+      const off = new THREE.Vector3(...lightOffset).applyQuaternion(camera.quaternion);
+      sunLight.position.copy(camera.position).add(off);
+    }
     renderer.render(scene, camera);
   });
 }
@@ -1229,7 +1238,7 @@ function wireEvents(){
   $('lightCycle').addEventListener('click', () => {
     lightIdx = (lightIdx + 1) % lightPresets.length;
     const [label, pos] = lightPresets[lightIdx];
-    if (sunLight) sunLight.position.set(...pos);
+    lightOffset = pos;
     $('lightCycle').textContent = '光源：' + label;
   });
   $('discMode').addEventListener('change', () => refresh());
