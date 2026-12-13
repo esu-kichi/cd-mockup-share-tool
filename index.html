@@ -1507,6 +1507,7 @@ function applySharedConfig(cfg){
       for (const id of assign.disc.plates) addFile(id, '版');
     }
     if (cfg.m && $('discMode')) $('discMode').value = cfg.m;
+    if (!cfg.pg && assign.p67.fileId && !assign.p89.fileId) detectedPages = 8;
     return;
   }
   for (const s of SLOTS){
@@ -1854,6 +1855,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.14-0740</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.14-0741</div>
 </body>
 </html>
