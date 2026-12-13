@@ -1200,7 +1200,7 @@ async function loadDriveFolder(){
     for (const s of SLOTS){ assign[s.id].fileId = ''; assign[s.id].region = null; assign[s.id].sheetKind = null; }
     const unassigned = autoAssign();
     await refresh();
-    setStatus(`<span class="ok">画像${files.length}件を読み込み、名前から類推して割り当てました。</span>\n${esc(dataKindLabel() + '\n' + assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}${detectionNotes.length ? '\n' + esc(detectionNotes.join('\n')) : ''}`);
+    setStatus(`<span class="ok">画像${files.length}件を読み込み、名前から類推して割り当てました。</span>\n<strong style="font-size:1.15em">${esc(dataKindLabel())}</strong>\n${esc(assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}${detectionNotes.length ? '\n' + esc(detectionNotes.join('\n')) : ''}`);
   }catch(e){
     setStatus(`<span class="warn">読み込み失敗：${esc(e.message)}</span>\nフォルダの共有設定とAPIキーの制限（Drive API有効化・リファラー）を確認してください。`);
   }
@@ -1218,7 +1218,7 @@ async function loadLocalFiles(list){
   for (const s of SLOTS){ assign[s.id].fileId = ''; assign[s.id].region = null; assign[s.id].sheetKind = null; }
   const unassigned = autoAssign();
   await refresh();
-  setStatus(`<span class="ok">ローカル画像を読み込み、名前から類推して割り当てました。</span>\n${esc(dataKindLabel() + '\n' + assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}${detectionNotes.length ? '\n' + esc(detectionNotes.join('\n')) : ''}\n※ローカル画像は共有URLに含められません（確認用）。`);
+  setStatus(`<span class="ok">ローカル画像を読み込み、名前から類推して割り当てました。</span>\n<strong style="font-size:1.15em">${esc(dataKindLabel())}</strong>\n${esc(assignmentSummary())}${unassigned.length ? '\n未割り当て: ' + esc(unassigned.join('、')) : ''}${detectionNotes.length ? '\n' + esc(detectionNotes.join('\n')) : ''}\n※ローカル画像は共有URLに含められません（確認用）。`);
 }
 
 /* ---------- デモ画像 ---------- */
@@ -1670,6 +1670,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1156</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1157</div>
 </body>
 </html>
