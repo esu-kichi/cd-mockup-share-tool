@@ -261,7 +261,7 @@ function inferFile(name, width, height, isFree){
       targets = targets.filter(([slot]) => slot !== 'p45');
     const pages = parseInt(document.getElementById('pageCount')?.value || '0', 10) ||
       parseInt(n.match(/p(\d+)/)?.[1] || '0', 10);
-    if ((key === 'jacketOmote' || key === 'jacketUra') && (pages > 8 || (ratio && ratio < 2.2))){
+    if ((key === 'jacketOmote' || key === 'jacketUra') && (pages >= 6 || (ratio && ratio > 1.65 && ratio < 2.35))){
       const extra = pages === 6
         ? (key === 'jacketOmote' ? ['p5'] : ['p4'])
         : pages === 12
@@ -1792,6 +1792,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1314</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1316</div>
 </body>
 </html>
