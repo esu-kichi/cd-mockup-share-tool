@@ -526,8 +526,12 @@ function regionForSheet(kind, slotId, det, fileName){
     det.discCenter = { x:cx, y:cy };
     return { x:cx - sideW/2, y:cy - sideH/2, w:sideW, h:sideH, trim:true };
   }
-  if (kind === 'inlayBack' || kind === 'inlayFront')
-    return rect(x0, x1, y0 - .016, y1 - .016);
+  if (kind === 'inlayBack' || kind === 'inlayFront'){
+    // 塗りつぶし実測: x.2475-.7525 y.2195-.7817（背帯は両端各.0197）
+    if (det.aspect > 1.35 && det.aspect < 1.48)
+      return { x:.2475, y:.2195, w:.5050, h:.5622, trim:true };
+    return rect(x0, x1);
+  }
   if (kind === 'capUra') return rect(x0, x1);
   if (kind === 'capOmote'){
     // 折り目トンボ: 内側の線のうち最外2本が 表|背 と 背|裏 の折り（中央はセンターマーク）
@@ -1641,6 +1645,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1133</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1137</div>
 </body>
 </html>
