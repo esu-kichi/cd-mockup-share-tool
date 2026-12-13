@@ -1185,6 +1185,38 @@ async function refresh(){
   const plateUrls = (assign.disc.plates || []).map(id => files.find(f => f.id === id)?.url).filter(Boolean);
   const urls = [...new Set([...SLOTS.map(s => files.find(f => f.id === assign[s.id].fileId)?.url).filter(Boolean), ...plateUrls])];
   await Promise.all(urls.map(loadImage));
+  // 自動判定で12Pなら割り当てを12P面付けに組み替える
+  const pcSel = parseInt($('pageCount')?.value || '0', 10);
+  if (!pcSel){
+    const omoteF = files.find(f => assign.front.fileId === f.id);
+    const loadedO = omoteF ? imgCache.get(omoteF.url) : null;
+    if (loadedO?.cors && loadedO.img.naturalWidth / loadedO.img.naturalHeight > 1.65 &&
+        loadedO.img.naturalWidth / loadedO.img.naturalHeight < 1.85){
+      const cv = document.createElement('canvas'); cv.width = 400; cv.height = 230;
+      const cx2 = cv.getContext('2d', { willReadFrequently:true });
+      cx2.drawImage(loadedO.img, 0, 0, 400, 230);
+      const d = cx2.getImageData(0, 0, 400, 230).data;
+      const cov = (x0,x1) => { let n=0,t=0;
+        for (let y=50;y<105;y+=2) for (let x=x0;x<x1;x+=2){
+          const i=(y*400+x)*4; t++; if ((d[i]+d[i+1]+d[i+2])/3 < 242) n++; }
+        return n/t; };
+      if (Math.min(cov(40,190), cov(210,360)) < .005){
+        detectedPages = 12;
+        const uraF = files.find(f => f.id !== omoteF.id &&
+          (assign.p23.fileId === f.id || assign.p1011.fileId === f.id || assign.p1415.fileId === f.id));
+        if (uraF){
+          const set = (slot, f, kind) => { assign[slot].fileId = f.id; assign[slot].sheetKind = kind; assign[slot].region = null; };
+          set('p45', uraF, 'jacketUra'); set('p89', uraF, 'jacketUra');
+          set('p2', uraF, 'jacketUra'); set('p11', uraF, 'jacketUra');
+          set('p67', omoteF, 'jacketOmote'); set('p3', omoteF, 'jacketOmote');
+          set('p10', omoteF, 'jacketOmote');
+          for (const slot of ['p23','p1011','p1213','p1415']){
+            assign[slot].fileId = ''; assign[slot].sheetKind = null; assign[slot].region = null;
+          }
+        }
+      } else detectedPages = 16;
+    }
+  }
   detectionNotes = [];
   const noted = new Set();
   for (const slot of SLOTS){
@@ -1756,6 +1788,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1306</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1309</div>
 </body>
 </html>
