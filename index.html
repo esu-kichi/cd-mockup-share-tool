@@ -259,9 +259,14 @@ function inferFile(name, width, height, isFree){
     return { targets };
   };
 
+  const omote0 = has('omote','front','outer','表','外');
   const plateMatch = n.match(/版\s*(\d)/) || (has('plate') ? [null, '1'] : null);
   if (plateMatch) return { plate: parseInt(plateMatch[1], 10) };
-  if ((has('cap') || has('obi','帯')) && has('ura','裏面','inside')) return { targets:[['obiInside', null, 'capUra']] };
+  if ((has('cap') || has('obi','帯','オビ')) && has('ura','裏面','裏','inside')) return { targets:[['obiInside', null, 'capUra']] };
+  if (has('オビ表','帯表') || (has('obi','オビ') && omote0)) return sheet('capOmote');
+  if (has('盤面') && ratio && ratio < .9) return sheet('silkLabel');
+  if ((n === 'omote' || n === 'ura') && ratio && ratio > 2.2)
+    return sheet(n === 'omote' ? 'jacketOmote' : 'jacketUra');
 
   const isJacket = has('jacket','booklet','ジャケット','ブックレット');
   const isBack   = has('back','inlay','tray','バックインレイ','トレイ','裏ジャケット');
@@ -1645,6 +1650,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1137</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1146</div>
 </body>
 </html>
