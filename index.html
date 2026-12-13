@@ -526,9 +526,12 @@ function regionForSheet(kind, slotId, det, fileName){
     const byAll = bounds(det.hy, y0, y1);
     const byNoCenter = bounds(det.hy.filter(l => Math.abs(l.p - 0.5) > 0.01), y0, y1);
     const cellAspect = by => ((bx[1]-bx[0]) * (det.aspect || 1)) / (by[1]-by[0]);
-    const by = (byAll.length > byNoCenter.length &&
+    let by = (byAll.length > byNoCenter.length &&
       Math.abs(Math.log(cellAspect(byNoCenter))) <= Math.abs(Math.log(cellAspect(byAll))))
       ? byNoCenter : byAll;
+    const pagesHint = parseInt(String(fileName).match(/p(\d+)/i)?.[1] || '0', 10);
+    if (pagesHint >= 12) by = [y0, (y0 + y1) / 2, y1];
+    else if (pagesHint === 4 || pagesHint === 8) by = [y0, y1];
     const cols = bx.length - 1, rows = Math.max(1, by.length - 1);
     det.cols = cols; det.rows = rows;
     const cell = (c0, c1 = c0 + 1, extra = {}) => rect(bx[c0], bx[c1], by[0], by[1] ?? y1, extra);
@@ -1504,6 +1507,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1104</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1105</div>
 </body>
 </html>
