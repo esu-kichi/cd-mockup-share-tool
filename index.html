@@ -49,8 +49,8 @@
   .controls3d{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px}
   .controls3d .grp{display:flex;gap:8px;align-items:center}
   .controls3d input[type=range]{width:170px}
-  .grid2d{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
-  .card2d{text-align:center}
+  .grid2d{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:16px;align-items:start}
+  .card2d{text-align:center;min-width:0}
   .card2d .cap{font-size:12px;color:var(--muted);margin-top:6px}
   .frame{position:relative;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(20,20,30,.10)}
   .frame img{width:100%;height:100%;object-fit:cover;display:block}
@@ -167,7 +167,7 @@
             <span id="bookLabel">表紙</span>
             <button id="bookNext" class="small">次へ →</button>
           </div>
-          <span class="note">ドラッグで回転、クリックでページ送り</span>
+          <span class="note">クリックでページ送り</span>
         </div>
       </div>
     </section>
@@ -186,6 +186,7 @@ const SLOTS = [
   { id:'inlayFront',  label:'バックインレイ表', w:150, h:118 },
   { id:'obiFront',    label:'帯・表',           w:26,  h:120 },
   { id:'obiBack',     label:'帯・裏',           w:30,  h:120 },
+  { id:'obiInside',   label:'帯・裏面印刷',     w:56,  h:120 },
   { id:'disc',        label:'盤面',             w:120, h:120, circle:true },
   { id:'p23',         label:'ブックレット p2-3', w:240, h:120 },
   { id:'p45',         label:'ブックレット p4-5', w:240, h:120 },
@@ -204,6 +205,9 @@ const REGIONS = {
   ],
   inlayBack:  [['inlayBack',  {x:.237, y:.204, w:.526, h:.591}]],
   inlayFront: [['inlayFront', {x:.237, y:.204, w:.526, h:.591}]],
+  capUra: [
+    ['obiInside', {x:.4062, y:.210, w:.1871, h:.580}],
+  ],
   capOmote: [
     ['obiFront', {x:.5071, y:.210, w:.0862, h:.580}],
     ['obiBack',  {x:.4062, y:.210, w:.1009, h:.580}],
@@ -222,7 +226,7 @@ function inferFile(name, width, height, isFree){
 
   const plateMatch = n.match(/版\s*(\d)/) || (has('plate') ? [null, '1'] : null);
   if (plateMatch) return { plate: parseInt(plateMatch[1], 10) };
-  if (has('cap') && has('ura','裏')) return { skip:true };
+  if ((has('cap') || has('obi','帯')) && has('ura','裏面','inside')) return { targets:[['obiInside', null, 'capUra']] };
 
   const isJacket = has('jacket','booklet','ジャケット','ブックレット');
   const isBack   = has('back','inlay','tray','バックインレイ','トレイ','裏ジャケット');
@@ -458,7 +462,7 @@ function regionForSheet(kind, slotId, det, fileName){
     det.discCenter = { x:cx, y:cy };
     return { x:cx - sideW/2, y:cy - sideH/2, w:sideW, h:sideH, trim:true };
   }
-  if (kind === 'inlayBack' || kind === 'inlayFront')
+  if (kind === 'inlayBack' || kind === 'inlayFront' || kind === 'capUra')
     return rect(x0, x1);
   if (kind === 'capOmote'){
     // 折り目トンボ: 内側の線のうち最外2本が 表|背 と 背|裏 の折り（中央はセンターマーク）
@@ -734,12 +738,13 @@ function renderBooklet(){
     stage.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, 1, .1, 100);
-    camera.position.set(.6, .5, 3.4);
+    camera.position.set(0, 0, 2.9);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true; controls.minDistance = 1.6; controls.maxDistance = 7;
+    controls.enableRotate = false; controls.enablePan = false;
+    controls.enableDamping = true; controls.minDistance = 1.8; controls.maxDistance = 5;
     scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9aa5, 1.4));
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(2.5, 3.5, 4); scene.add(sun);
+    sun.position.set(0, 1.2, 5); scene.add(sun);
     const group = new THREE.Group(); scene.add(group);
     const mkPage = side => {
       const pivot = new THREE.Group(); group.add(pivot);
@@ -764,10 +769,12 @@ function renderBooklet(){
       if (moved <= 6){ bookPage = Math.min(BOOK_PAGES.length - 1, bookPage + 1); renderBooklet(); }
     });
     renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
-    bookScene = { left, right };
+    bookScene = { left, right, group };
   }
   const page = BOOK_PAGES[bookPage];
   $('bookLabel').textContent = page.label;
+  bookScene.group.scale.setScalar(1.18);
+  bookScene.group.position.x = !page.left ? -.71 : !page.right ? .71 : 0;
   for (const [mesh, spec] of [[bookScene.left, page.left], [bookScene.right, page.right]]){
     mesh.visible = !!spec;
     if (spec){
@@ -788,7 +795,7 @@ function render2D(){
     const maxW = slot.w >= 200 ? 420 : (slot.w < 60 ? 110 : 260);
     const card = document.createElement('div'); card.className = 'card2d';
     card.innerHTML = `
-      <div class="frame ${slot.circle ? 'disc' : ''}" style="width:${maxW}px;aspect-ratio:${slot.w}/${slot.h}">
+      <div class="frame ${slot.circle ? 'disc' : ''}" style="width:min(${maxW}px,100%);aspect-ratio:${slot.w}/${slot.h}">
         <img src="${src}" alt="${slot.label}">
         ${slot.circle ? '<div class="hub"></div><div class="hole"></div>' : ''}
       </div>
