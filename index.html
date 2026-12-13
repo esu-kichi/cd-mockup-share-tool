@@ -1287,8 +1287,7 @@ async function refresh(){
     if (!loaded?.cors) continue;
     if (!tomboCache.has(file.url)) tomboCache.set(file.url, detectTombo(loaded.img));
     let det = tomboCache.get(file.url);
-    if (!det && loaded.img.naturalWidth / loaded.img.naturalHeight > 1.65 &&
-        loaded.img.naturalWidth / loaded.img.naturalHeight < 1.85)
+    if (!det)
       det = { vx:[], hy:[], trim:{x0:.074,x1:.926,y0:.129,y1:.871},
               aspect: loaded.img.naturalWidth / loaded.img.naturalHeight };
     let effName = file.name;
@@ -1848,6 +1847,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1355</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1356</div>
 </body>
 </html>
