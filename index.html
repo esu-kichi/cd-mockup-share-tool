@@ -947,6 +947,7 @@ function extractFolderId(text){
 }
 async function loadDriveFolder(){
   const folderId = extractFolderId($('folderUrl').value);
+  localStorage.setItem('cdmock_folder_url', JSON.stringify({ url:$('folderUrl').value.trim(), at:Date.now() }));
   const key = $('apiKey').value.trim();
   if (!folderId){ setStatus('<span class="warn">フォルダURLからIDを取り出せませんでした。</span>'); return; }
   if (!key){ setStatus('<span class="warn">Drive APIキーを入力してください（取得手順はREADME参照）。</span>'); return; }
@@ -1381,6 +1382,12 @@ for (const slot of SLOTS) makeSlotCanvas(slot);
 init3D();
 wireEvents();
 $('apiKey').value = localStorage.getItem('cdmock_api_key') || '';
+try{
+  const savedFolder = JSON.parse(localStorage.getItem('cdmock_folder_url') || 'null');
+  if (savedFolder && Date.now() - savedFolder.at < 24 * 3600 * 1000)
+    $('folderUrl').value = savedFolder.url || '';
+  else localStorage.removeItem('cdmock_folder_url');
+}catch(e){}
 const shared = location.hash.match(/#c=([A-Za-z0-9_-]+)/);
 if (shared){
   try{
