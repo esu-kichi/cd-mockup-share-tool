@@ -1210,7 +1210,7 @@ async function refresh(){
         return n / t;
       };
       const topL = cov(40,190,50,105), topR = cov(210,360,50,105);
-      if (Math.min(topL, topR) < .04 && Math.max(topL, topR) > .08){ effName = 'p12-' + file.name; detectedPages = 12; }
+      if (Math.min(topL, topR) < .005 && Math.max(topL, topR) > .08){ effName = 'p12-' + file.name; detectedPages = 12; }
       else { effName = 'p16-' + file.name; detectedPages = 16; }
     }
     let region = regionForSheet(a.sheetKind, slot.id, det, effName);
@@ -1746,6 +1746,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1250</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1253</div>
 </body>
 </html>
