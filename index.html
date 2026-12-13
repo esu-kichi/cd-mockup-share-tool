@@ -1201,7 +1201,7 @@ function render2D(){
         let uy = Math.min(rBack.y, rFront.y);
         const uw = Math.max(rBack.x + rBack.w, rFront.x + rFront.w) - ux;
         let uh = Math.max(rBack.y + rBack.h, rFront.y + rFront.h) - uy;
-        uy -= uh * .025; uh *= 1.05; // 上下に塗り足し分の余白を含める
+        if (!rFront.trim){ uy -= uh * .025; uh *= 1.05; }
         combined.width = Math.round(uw * img.naturalWidth);
         combined.height = Math.round(uh * img.naturalHeight);
         cctx.drawImage(img, ux*img.naturalWidth, uy*img.naturalHeight,
@@ -1849,6 +1849,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1403</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1404</div>
 </body>
 </html>
