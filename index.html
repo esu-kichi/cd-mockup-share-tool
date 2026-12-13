@@ -455,11 +455,20 @@ function detectTombo(img){
   else if (hy.length){ x0 = Math.max(...hy.map(l => l.topEnd)) + 0.014; x1 = Math.min(...hy.map(l => l.botStart)) - 0.014; }
   if (ty){ [y0, y1] = ty; }
   else if (vx.length){ y0 = Math.max(...vx.map(l => l.topEnd)) + 0.014; y1 = Math.min(...vx.map(l => l.botStart)) - 0.014; }
-  // 片側だけ取れた場合はセンタートンボで対称補完
+  // センタートンボに対して非対称なら、短い側は誤検出として対称補完
   const centerY = hy.find(l => Math.abs(l.p - 0.5) < 0.01)?.p;
-  if (hy.length >= 2 && centerY != null){
-    if (Math.abs(y0 - centerY) < 0.05 && y1 > centerY) y0 = 2*centerY - y1;
-    if (Math.abs(y1 - centerY) < 0.05 && y0 < centerY) y1 = 2*centerY - y0;
+  if (centerY != null && y0 < centerY && y1 > centerY){
+    const d0 = centerY - y0, d1 = y1 - centerY;
+    if (Math.abs(d0 - d1) > 0.03){
+      if (d0 < d1) y0 = 2*centerY - y1; else y1 = 2*centerY - y0;
+    }
+  }
+  const centerX = vx.find(l => Math.abs(l.p - 0.5) < 0.01)?.p;
+  if (centerX != null && x0 < centerX && x1 > centerX){
+    const d0 = centerX - x0, d1 = x1 - centerX;
+    if (Math.abs(d0 - d1) > 0.03){
+      if (d0 < d1) x0 = 2*centerX - x1; else x1 = 2*centerX - x0;
+    }
   }
   if (!(x1 > x0 && y1 > y0)) return null;
   if (x1 - x0 < 0.05 || y1 - y0 < 0.05 || x1 - x0 > 0.98 || y1 - y0 > 0.98) return null;
@@ -1495,6 +1504,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1101</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1104</div>
 </body>
 </html>
