@@ -302,7 +302,7 @@ function loadImage(url){
     .then(r => { imgCache.set(url, r); return r; })
     .catch(() => null);
 }
-const driveThumb = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w2400`;
+const driveThumb = id => `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w2400`;
 
 
 function detectArtworkRect(img){
@@ -1009,7 +1009,12 @@ function makeShareUrl(){
     setStatus('<span class="warn">共有できるDrive画像が割り当てられていません。先にDriveフォルダを読み込んでください。</span>');
     return;
   }
-  const cfg = { v:1, title:$('titleInput').value.trim() || 'CDモックアップ確認', slots };
+  const plates = (assign.disc.plates || [])
+    .map(id => files.find(f => f.id === id))
+    .filter(f => f && f.source === 'drive')
+    .map(f => ({ id:f.id, name:f.name }));
+  const cfg = { v:1, title:$('titleInput').value.trim() || 'CDモックアップ確認', slots,
+    plates, discMode:$('discMode')?.value || 'plate' };
   const url = location.origin + location.pathname + '#c=' + encodeConfig(cfg);
   $('shareUrl').value = url;
   history.replaceState(null, '', '#c=' + encodeConfig(cfg));
@@ -1029,6 +1034,12 @@ function applySharedConfig(cfg){
       assign[s.id] = { fileId:'', zoom:1, x:0, y:0, trim:'auto' };
     }
   }
+  if (cfg.plates?.length){
+    for (const p of cfg.plates)
+      files.push({ id:p.id, name:p.name || '版', source:'drive', url:driveThumb(p.id) });
+    assign.disc.plates = cfg.plates.map(p => p.id);
+  }
+  if (cfg.discMode && $('discMode')) $('discMode').value = cfg.discMode;
 }
 
 /* ---------- 3D ---------- */
