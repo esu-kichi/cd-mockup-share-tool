@@ -526,8 +526,9 @@ function regionForSheet(kind, slotId, det, fileName){
     det.discCenter = { x:cx, y:cy };
     return { x:cx - sideW/2, y:cy - sideH/2, w:sideW, h:sideH, trim:true };
   }
-  if (kind === 'inlayBack' || kind === 'inlayFront' || kind === 'capUra')
-    return rect(x0, x1);
+  if (kind === 'inlayBack' || kind === 'inlayFront')
+    return rect(x0, x1, y0 - .008, y1 - .008);
+  if (kind === 'capUra') return rect(x0, x1);
   if (kind === 'capOmote'){
     // 折り目トンボ: 内側の線のうち最外2本が 表|背 と 背|裏 の折り（中央はセンターマーク）
     const folds = det.vx.map(l => l.p).filter(p => p > x0 + 0.03 && p < x1 - 0.02).sort((a,b) => a-b);
@@ -580,7 +581,7 @@ function regionForSheet(kind, slotId, det, fileName){
     const cols = bx.length - 1, rows = Math.max(1, by.length - 1);
     det.cols = cols; det.rows = rows;
     // トンボ線そのものを切り取らないよう内側へ僅かに寄せる
-    const IX = .0028, IY = .0045;
+    const IX = .0008, IY = .0012;
     const cell = (c0, c1 = c0 + 1, extra = {}) =>
       rect(bx[c0] + IX, bx[c1] - IX, by[0] + IY, (by[1] ?? y1) - IY, extra);
     const cellRC = (c, r) => by.length === 4
@@ -1629,6 +1630,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1128</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1130</div>
 </body>
 </html>
