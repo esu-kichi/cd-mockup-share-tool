@@ -928,6 +928,10 @@ async function refresh(){
     }
     if (region === 'none') continue; // 判定外でも固定領域のまま表示する
     if (region) a.region = region;
+    else if (!a.region && a.sheetKind){
+      const fixed = (REGIONS[a.sheetKind] || []).find(([id]) => id === slot.id);
+      if (fixed) a.region = fixed[1];
+    }
     if (det?.obi) obiLayout = det.obi;
     if (!noted.has(file.id)){
       noted.add(file.id);
@@ -1445,6 +1449,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1038</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1041</div>
 </body>
 </html>
