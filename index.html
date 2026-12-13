@@ -158,7 +158,7 @@
       </div>
       <div id="view2d" class="hidden">
         <div class="controls3d" style="margin:0 0 12px">
-          <label>ズーム <input type="range" id="zoom2d" min="50" max="220" value="100"></label>
+          <label>ズーム <input type="range" id="zoom2d" min="50" max="220" value="100"></label><span class="note">Ctrl＋ホイールでも変更できます</span>
         </div>
         <div class="grid2d" id="grid2d"></div>
       </div>
@@ -1243,6 +1243,13 @@ function wireEvents(){
   });
   $('discMode').addEventListener('change', () => refresh());
   $('zoom2d').addEventListener('input', () => render2D());
+  $('view2d').addEventListener('wheel', e => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const z = $('zoom2d');
+    z.value = Math.max(50, Math.min(220, Number(z.value) + (e.deltaY < 0 ? 10 : -10)));
+    render2D();
+  }, { passive:false });
   $('toggleOpen').addEventListener('click', () => {
     targetOpen = targetOpen > .5 ? 0 : 1;
     $('toggleOpen').textContent = targetOpen ? 'ケースを閉じる' : 'ケースを開く';
