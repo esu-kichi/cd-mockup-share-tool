@@ -1099,6 +1099,12 @@ function render2D(){
     (order.indexOf(b.id) < 0 ? 99 : order.indexOf(b.id)));
   for (const slot of sorted){
     if (slot.id === 'obiBack') continue;
+    if (slot.id === 'p23' && assign.p2?.fileId && assign.p3?.fileId && !assign.p23.fileId){
+      pairCard('p2','p3','ブックレット p2-3'); continue;
+    }
+    if (slot.id === 'p1011' && assign.p10?.fileId && assign.p11?.fileId && !assign.p1011.fileId){
+      pairCard('p10','p11','ブックレット p10-11'); continue;
+    }
     if (!assign[slot.id]?.fileId) continue;
     if (assign[slot.id].sheetKind && !assign[slot.id].region) continue;
     if (singles.includes(slot.id)) continue;
@@ -1157,9 +1163,6 @@ function render2D(){
       <div class="cap">${slot.label}${file ? '：' + esc(file.name) : '（未割り当て）'}</div>`;
     grid.appendChild(card);
   }
-  pairCard('p2','p3','ブックレット p2-3');
-  pairCard('p4','p5','ブックレット p4-5');
-  pairCard('p10','p11','ブックレット p10-11');
 }
 
 /* ---------- 全体リフレッシュ ---------- */
@@ -1737,6 +1740,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1243</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1245</div>
 </body>
 </html>
