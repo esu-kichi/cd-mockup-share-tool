@@ -854,10 +854,10 @@ function init3D(){
   const W = 1.42, H = 1.25, D = .105;
   const caseGroup = new THREE.Group(); scene.add(caseGroup);
   const plastic = new THREE.MeshPhysicalMaterial({
-    color:0xffffff, transparent:true, opacity:.10, roughness:.03, metalness:0,
-    clearcoat:1, clearcoatRoughness:.06, envMapIntensity:1.6,
+    color:0xffffff, transparent:true, opacity:.14, roughness:.02, metalness:0,
+    clearcoat:1, clearcoatRoughness:.04, envMapIntensity:2.6,
     specularIntensity:1.2, side:THREE.DoubleSide, depthWrite:false });
-  const plasticEdge = plastic.clone(); plasticEdge.opacity = .45; plasticEdge.roughness = .12;
+  const plasticEdge = plastic.clone(); plasticEdge.opacity = .30; plasticEdge.roughness = .05;
 
   /* 背面トレイ＋バックインレイ */
   const tray = new THREE.Mesh(
@@ -887,18 +887,15 @@ function init3D(){
   const discMat = slotMaterial('disc', 0, 1, { roughness:.3, transparent:true, alphaTest:.02 });
   const discBody = new THREE.Mesh(
     new THREE.RingGeometry(.075, .60, 72), silver);
-  discBody.castShadow = true; discGroup.add(discBody);
+  discBody.castShadow = false; discGroup.add(discBody);
   const discFace = new THREE.Mesh(new THREE.CircleGeometry(.60, 72), discMat);
   discFace.position.z = .007; discGroup.add(discFace);
-  // 中心は透明（クリアハブのリングだけ）
-  const hubRing = new THREE.Mesh(
-    new THREE.TorusGeometry(.11, .012, 12, 48), plasticEdge);
-  hubRing.position.z = .004; discGroup.add(hubRing);
+  // 中心は透明（何も置かない）
 
   /* トレイの窪みリングと中心留め具 */
   const recess = new THREE.Mesh(
     new THREE.TorusGeometry(.615, .014, 10, 96),
-    new THREE.MeshStandardMaterial({ color:0x3a3a41, roughness:.5 }));
+    new THREE.MeshStandardMaterial({ color:0x55555e, roughness:.5 }));
   recess.position.set(.01, 0, .016); caseGroup.add(recess);
   for (let i = 0; i < 12; i++){
     const tooth = new THREE.Mesh(new THREE.BoxGeometry(.018, .05, .02), plasticEdge);
