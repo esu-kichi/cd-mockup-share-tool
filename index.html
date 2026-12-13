@@ -147,6 +147,7 @@
             <label><input type="checkbox" id="spinDisc"> 盤面を回す</label>
             <label><input type="checkbox" id="obiToggle" checked> 帯</label>
             <label><input type="checkbox" id="discToggle" checked> 盤面</label>
+            <label><input type="checkbox" id="glossToggle" checked> 艶</label>
           </div>
           <div class="grp">
             <button id="resetView" class="small">視点を戻す</button>
@@ -790,7 +791,7 @@ function applySharedConfig(cfg){
 }
 
 /* ---------- 3D ---------- */
-let renderer, scene, camera, controls, lidGroup, obiGroup, discGroup;
+let renderer, scene, camera, controls, lidGroup, obiGroup, discGroup, plasticMats = [];
 let obiPlanes = null, obiLayout = { frontMm:15, spineMm:10.6, backMm:30 };
 function applyObiLayout(){
   if (!obiPlanes) return;
@@ -844,12 +845,12 @@ function init3D(){
   controls.enableDamping = true; controls.minDistance = 1.6; controls.maxDistance = 7;
   controls.maxPolarAngle = Math.PI * .72;
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9aa5, 1.15));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9aa5, 1.4));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.9);
   sun.position.set(2.5, 3.5, 4); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   scene.add(sun);
-  const fill = new THREE.DirectionalLight(0xdfe8ff, .5);
+  const fill = new THREE.DirectionalLight(0xdfe8ff, .7);
   fill.position.set(-3, 1, -2.5); scene.add(fill);
 
   const ground = new THREE.Mesh(
@@ -864,6 +865,7 @@ function init3D(){
     color:0xffffff, transparent:true, opacity:.15, roughness:.08, metalness:0,
     side:THREE.DoubleSide, depthWrite:false });
   const plasticEdge = plastic.clone(); plasticEdge.opacity = .38;
+  plasticMats = [plastic, plasticEdge];
 
   /* 背面シェル（厚み1.2mm）＋バックインレイ＋クリアトレイ */
   const backPanel = new THREE.Mesh(new THREE.BoxGeometry(W, H, .012), plastic);
@@ -889,7 +891,7 @@ function init3D(){
   tray.position.z = -D/2 + .022; caseGroup.add(tray);
 
   /* 盤面 */
-  discGroup = new THREE.Group(); discGroup.position.set(.03, 0, -D/2 + .032); caseGroup.add(discGroup);
+  discGroup = new THREE.Group(); discGroup.position.set(.03, .012, -D/2 + .032); caseGroup.add(discGroup);
   const silver = new THREE.MeshStandardMaterial({ color:0xd8d8de, roughness:.3, metalness:.7 });
   const discMat = slotMaterial('disc', 0, 1, { roughness:.3, transparent:true, alphaTest:.02 });
   const discBody = new THREE.Mesh(
@@ -929,9 +931,9 @@ function init3D(){
   for (let i = 0; i < 12; i++){
     const tooth = new THREE.Mesh(new THREE.BoxGeometry(.014, .04, .016), plasticEdge);
     const ang = i / 12 * Math.PI * 2;
-    tooth.position.set(.03 + Math.cos(ang) * .082, Math.sin(ang) * .082, -D/2 + .030);
+    tooth.position.set(Math.cos(ang) * .082, Math.sin(ang) * .082, -.002);
     tooth.rotation.z = ang + Math.PI/2;
-    caseGroup.add(tooth);
+    discGroup.add(tooth);
   }
 
   /* トレイの壁と背のリブ */
@@ -991,6 +993,13 @@ function init3D(){
     const obiOpacity = Math.max(0, 1 - openAmount * 4);
     obiGroup.visible = $('obiToggle').checked && obiOpacity > .02;
     discGroup.visible = $('discToggle').checked;
+    const gloss = $('glossToggle').checked;
+    for (const m of plasticMats){
+      m.roughness = gloss ? .05 : .35;
+      m.clearcoat = gloss ? .8 : 0;
+      m.clearcoatRoughness = .12;
+      m.opacity = gloss ? (m === plasticMats[0] ? .13 : .34) : (m === plasticMats[0] ? .10 : .28);
+    }
     for (const m of obiMats) m.opacity = obiOpacity;
     if ($('spinDisc').checked) discGroup.rotation.z -= .012;
     controls.autoRotate = $('autoRotate').checked;
