@@ -547,7 +547,7 @@ function detectTombo(img){
 
 /* トンボ位置からシート種別・スロットごとの切り抜き範囲を決める */
 function regionForSheet(kind, slotId, det, fileName){
-  if (det.aspect > .9 && det.aspect < 1.02){ // SANKO MEDIA 正方形シート
+  if (det && det.aspect > .9 && det.aspect < 1.02){ // SANKO MEDIA 正方形シート
     if (kind === 'jacketOmote' || kind === 'jacketUra')
       return { x:.289, y:.200, w:.422, h:.398, trim:true };
     if (kind === 'inlayBack' || kind === 'inlayFront')
@@ -559,7 +559,7 @@ function regionForSheet(kind, slotId, det, fileName){
   const { x0, x1, y0, y1 } = det.trim;
   const rect = (ax, bx, ay = y0, by = y1, extra = {}) =>
     ({ x:ax, y:ay, w:bx-ax, h:by-ay, trim:true, ...extra });
-  if (kind === 'silkLabel' && det.aspect < 1)
+  if (kind === 'silkLabel' && det && det.aspect < 1)
     return { x:.2232, y:.3044, w:.5528, h:.3912, trim:true };
   if (kind === 'silkLabel'){
     const aspect = det.aspect || 1;
@@ -1831,6 +1831,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1340</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1341</div>
 </body>
 </html>
