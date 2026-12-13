@@ -302,7 +302,7 @@ function loadImage(url){
     .then(r => { imgCache.set(url, r); return r; })
     .catch(() => null);
 }
-const driveThumb = id => `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w1600`;
+const driveThumb = id => `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w2400`;
 
 
 function detectArtworkRect(img){
@@ -338,7 +338,7 @@ function detectArtworkRect(img){
 const tomboCache = new Map();
 let detectionNotes = [];
 function detectTombo(img){
-  const maxDim = 2000;
+  const maxDim = 2400;
   const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
   const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
@@ -966,7 +966,7 @@ async function loadDriveFolder(){
     files = imgs.map(f => ({
       id: f.id, name: f.name, source: 'drive',
       width: f.imageMediaMetadata?.width, height: f.imageMediaMetadata?.height,
-      url: f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+.*$/, '=s1600') : driveThumb(f.id),
+      url: f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+.*$/, '=s2400') : driveThumb(f.id),
     }));
     for (const s of SLOTS){ assign[s.id].fileId = ''; assign[s.id].region = null; assign[s.id].sheetKind = null; }
     const unassigned = autoAssign();
