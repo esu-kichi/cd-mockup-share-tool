@@ -204,6 +204,14 @@ const SLOTS = [
   { id:'p3',          label:'ブックレット p3', w:120, h:120 },
   { id:'p10',         label:'ブックレット p10', w:120, h:120 },
   { id:'p11',         label:'ブックレット p11', w:120, h:120 },
+  { id:'p6',          label:'ブックレット p6', w:120, h:120 },
+  { id:'p7',          label:'ブックレット p7', w:120, h:120 },
+  { id:'p8',          label:'ブックレット p8', w:120, h:120 },
+  { id:'p9',          label:'ブックレット p9', w:120, h:120 },
+  { id:'p12',         label:'ブックレット p12', w:120, h:120 },
+  { id:'p13',         label:'ブックレット p13', w:120, h:120 },
+  { id:'p14',         label:'ブックレット p14', w:120, h:120 },
+  { id:'p15',         label:'ブックレット p15', w:120, h:120 },
 ];
 const slotById = Object.fromEntries(SLOTS.map(s => [s.id, s]));
 
@@ -275,6 +283,23 @@ function inferFile(name, width, height, isFree){
   if (isCap && (omote || !ura)) return sheet('capOmote');
   if (isSilk && isDisc) return sheet('silkLabel');
 
+  const pair = n.match(/p(\d{1,2})\s*[-_~]\s*p?(\d{1,2})/);
+  if (pair && !isJacket){
+    const a = parseInt(pair[1], 10), b = parseInt(pair[2], 10);
+    if (a === 1 && b >= 4)
+      return { targets:[
+        ['bookletBack', {x:0, y:0, w:.5, h:1, trim:true}],
+        ['front', {x:.5, y:0, w:.5, h:1, trim:true}],
+      ]};
+    if (b === a + 1 && a % 2 === 0 && a >= 2 && a <= 14)
+      return one(`p${a}${b}`);
+  }
+  const single = n.match(/(?:^|[^0-9a-z])p(\d{1,2})(?:[^0-9]|$)/);
+  if (single && !isJacket){
+    const p = parseInt(single[1], 10);
+    if (p === 1) return one('front');
+    if (p >= 2 && p <= 15 && SLOTS.some(x => x.id === `p${p}`)) return one(`p${p}`);
+  }
   if (has('p23','p2p3','見開き1')) return one('p23');
   if (has('p45','p4p5','見開き2')) return one('p45');
   if (has('裏表紙','backcover','bookletback','lastpage')) return one('bookletBack');
@@ -834,6 +859,17 @@ function bookTexture(spec){
   return tex;
 }
 function bookPages(){
+  const singles = [2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    .filter(p => assign[`p${p}`]?.fileId);
+  if (singles.length >= 2 && !assign.p23?.fileId){
+    const pages = [BOOK_PAGES[0]];
+    for (let p = 2; p <= 14; p += 2){
+      if (assign[`p${p}`]?.fileId && assign[`p${p+1}`]?.fileId)
+        pages.push({ label:`p${p}-${p+1}`, left:[`p${p}`,0,1], right:[`p${p+1}`,0,1] });
+    }
+    pages.push(BOOK_PAGES[BOOK_PAGES.length - 1]);
+    return pages;
+  }
   if (assign.p2?.fileId && assign.p10?.fileId){
     return [
       BOOK_PAGES[0],
@@ -1563,6 +1599,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1114</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1116</div>
 </body>
 </html>
