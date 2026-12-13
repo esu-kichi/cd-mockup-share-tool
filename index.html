@@ -1038,27 +1038,32 @@ function decodeConfig(str){
   const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
   return JSON.parse(new TextDecoder().decode(bytes));
 }
+const KIND_CODES = ['jacketOmote','jacketUra','inlayBack','inlayFront','capOmote','capUra','silkLabel'];
 function makeShareUrl(){
-  const slots = {};
-  let nonDrive = 0;
-  for (const s of SLOTS){
+  const ids = [];
+  const idxOf = id => { let i = ids.indexOf(id); if (i < 0){ ids.push(id); i = ids.length - 1; } return i; };
+  let nonDrive = 0, assigned = 0;
+  const slots = SLOTS.map(s => {
     const a = assign[s.id];
-    if (!a.fileId) continue;
+    if (!a.fileId) return null;
     const f = files.find(x => x.id === a.fileId);
-    if (!f || f.source !== 'drive'){ nonDrive++; continue; }
-    slots[s.id] = { id:f.id, name:f.name, zoom:a.zoom, x:a.x, y:a.y, region:a.region || null, sheetKind:a.sheetKind || null };
-  }
-  if (!Object.keys(slots).length){
+    if (!f || f.source !== 'drive'){ nonDrive++; return null; }
+    assigned++;
+    const kind = a.sheetKind ? KIND_CODES.indexOf(a.sheetKind) : -1;
+    return kind >= 0 ? [idxOf(f.id), kind] : [idxOf(f.id)];
+  });
+  if (!assigned){
     setStatus('<span class="warn">共有できるDrive画像が割り当てられていません。先にDriveフォルダを読み込んでください。</span>');
     return;
   }
   const plates = (assign.disc.plates || [])
     .map(id => files.find(f => f.id === id))
     .filter(f => f && f.source === 'drive')
-    .map(f => ({ id:f.id, name:f.name }));
+    .map(f => idxOf(f.id));
   const updated = files.filter(f => f.modified).map(f => f.modified).sort().pop() || null;
-  const cfg = { v:1, title:$('titleInput').value.trim() || 'CDモックアップ確認', slots,
-    plates, discMode:$('discMode')?.value || 'plate', updated };
+  const cfg = { v:2, t:$('titleInput').value.trim() || 'CDモックアップ確認',
+    ids, s:slots, p:plates, m:$('discMode')?.value || 'plate',
+    u:updated ? Math.floor(new Date(updated).getTime() / 1000) : null };
   const url = location.origin + location.pathname + '#c=' + encodeConfig(cfg);
   $('shareUrl').value = url;
   setStatus(`<span class="ok">共有URLを作りました。</span>${nonDrive ? `\n※Drive以外の画像${nonDrive}件は含まれていません。` : ''}`);
@@ -1067,24 +1072,50 @@ function applySharedConfig(cfg){
   $('titleInput').value = cfg.title || 'CDモックアップ確認';
   $('pageTitle').textContent = cfg.title || 'CDモックアップ確認';
   document.title = cfg.title || 'CDモックアップ確認';
-  if (cfg.updated){
-    const d = new Date(cfg.updated);
+  const updatedVal = cfg.updated || (cfg.u ? cfg.u * 1000 : null);
+  if (updatedVal){
+    const d = new Date(updatedVal);
     $('updatedAt').textContent = '／ データ最終更新 ' +
       d.toLocaleDateString('ja-JP') + ' ' + d.toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'});
   }
   files = [];
+  const addFile = (id, name) => {
+    if (!files.some(f => f.id === id))
+      files.push({ id, name: name || '画像', source:'drive', url:driveThumb(id) });
+  };
+  if (cfg.v === 2){
+    $('titleInput').value = cfg.t || 'CDモックアップ確認';
+    $('pageTitle').textContent = cfg.t || 'CDモックアップ確認';
+    document.title = cfg.t || 'CDモックアップ確認';
+    SLOTS.forEach((s, i) => {
+      const c = cfg.s?.[i];
+      if (c){
+        const id = cfg.ids[c[0]];
+        addFile(id, s.label);
+        assign[s.id] = { fileId:id, zoom:1, x:0, y:0, trim:'auto', region:null,
+          sheetKind: c[1] != null ? KIND_CODES[c[1]] : null };
+      } else {
+        assign[s.id] = { fileId:'', zoom:1, x:0, y:0, trim:'auto' };
+      }
+    });
+    if (cfg.p?.length){
+      assign.disc.plates = cfg.p.map(i => cfg.ids[i]);
+      for (const id of assign.disc.plates) addFile(id, '版');
+    }
+    if (cfg.m && $('discMode')) $('discMode').value = cfg.m;
+    return;
+  }
   for (const s of SLOTS){
     const c = cfg.slots?.[s.id];
     if (c){
-      files.push({ id:c.id, name:c.name || s.label, source:'drive', url:driveThumb(c.id) });
+      addFile(c.id, c.name || s.label);
       assign[s.id] = { fileId:c.id, zoom:c.zoom || 1, x:c.x || 0, y:c.y || 0, trim:'auto', region:c.region || null, sheetKind:c.sheetKind || null };
     } else {
       assign[s.id] = { fileId:'', zoom:1, x:0, y:0, trim:'auto' };
     }
   }
   if (cfg.plates?.length){
-    for (const p of cfg.plates)
-      files.push({ id:p.id, name:p.name || '版', source:'drive', url:driveThumb(p.id) });
+    for (const p of cfg.plates) addFile(p.id, p.name || '版');
     assign.disc.plates = cfg.plates.map(p => p.id);
   }
   if (cfg.discMode && $('discMode')) $('discMode').value = cfg.discMode;
@@ -1414,6 +1445,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1036</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1038</div>
 </body>
 </html>
