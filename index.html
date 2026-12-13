@@ -576,6 +576,9 @@ function regionForSheet(kind, slotId, det, fileName){
     };
     return slotId === 'obiBack' ? rect(x0, fold1) : rect(fold1, x1);
   }
+  if ((kind === 'jacketOmote' || kind === 'jacketUra') &&
+      parseInt(String(fileName).match(/p(\d+)/i)?.[1] || '0', 10) === 2)
+    return { x:.2965, y:.2151, w:.4070, h:.5689, trim:true };
   if (kind === 'jacketOmote' || kind === 'jacketUra'){
     // ページ境界線（近接線は統合、仕上がり端近くの折り線は除く）
     const bounds = (lines, lo, hi) => {
@@ -1263,7 +1266,7 @@ async function refresh(){
       else { effName = 'p16-' + file.name; detectedPages = 16; }
     }
     let region = regionForSheet(a.sheetKind, slot.id, det, effName);
-    if (slot.id === 'disc'){
+    if (slot.id === 'disc' && !region){
       const rect = detectArtworkRect(loaded.img);
       if (rect) region = rect;
     }
@@ -1796,6 +1799,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1317</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1321</div>
 </body>
 </html>
