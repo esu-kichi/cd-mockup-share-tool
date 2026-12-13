@@ -1092,7 +1092,12 @@ function render2D(){
       <div class="cap">${label}</div>`;
     grid.appendChild(card);
   };
-  for (const slot of SLOTS){
+  const order = ['front','p23','p45','p67','p89','p1011','p1213','p1415','bookletBack',
+    'inlayBack','inlayFront','obiFront','obiInside','disc'];
+  const sorted = [...SLOTS].sort((a,b) =>
+    (order.indexOf(a.id) < 0 ? 99 : order.indexOf(a.id)) -
+    (order.indexOf(b.id) < 0 ? 99 : order.indexOf(b.id)));
+  for (const slot of sorted){
     if (slot.id === 'obiBack') continue;
     if (!assign[slot.id]?.fileId) continue;
     if (assign[slot.id].sheetKind && !assign[slot.id].region) continue;
@@ -1195,8 +1200,8 @@ async function refresh(){
         }
         return n / t;
       };
-      const topL = cov(40,190,35,105), topR = cov(210,360,35,105);
-      if (Math.min(topL, topR) < .02 && Math.max(topL, topR) > .05) effName = 'p12-' + file.name;
+      const topL = cov(40,190,50,105), topR = cov(210,360,50,105);
+      if (Math.min(topL, topR) < .04 && Math.max(topL, topR) > .08) effName = 'p12-' + file.name;
       else effName = 'p16-' + file.name;
     }
     let region = regionForSheet(a.sheetKind, slot.id, det, effName);
@@ -1732,6 +1737,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1240</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1243</div>
 </body>
 </html>
