@@ -999,6 +999,7 @@ function applyObiLayout(){
   if (entries[1]){ entries[1].offsetX = 0; entries[1].repeatX = spineMm / (frontMm + spineMm); }
 }
 let openAmount = 0, targetOpen = 0, sceneReady = false;
+let lightOffset = [0, 1.2, 5];
 const matMap = {};   // slotId -> [{mat, offsetX, repeatX}]
 const obiMats = [];
 function regMat(slotId, mat, offsetX = 0, repeatX = 1){
