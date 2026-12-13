@@ -1123,7 +1123,8 @@ function makeShareUrl(){
     .filter(f => f && f.source === 'drive')
     .map(f => idxOf(f.id));
   const updated = files.filter(f => f.modified).map(f => f.modified).sort().pop() || null;
-  const cfg = { v:2, t:$('titleInput').value.trim() || 'CDモックアップ確認',
+  const pg = Math.max(0, ...files.map(f => parseInt(f.name.match(/p(\d+)-jacket/i)?.[1] || '0', 10)));
+  const cfg = { v:2, pg, t:$('titleInput').value.trim() || 'CDモックアップ確認',
     ids, s:slots, p:plates, m:$('discMode')?.value || 'plate',
     u:updated ? Math.floor(new Date(updated).getTime() / 1000) : null };
   const url = location.origin + location.pathname + '#c=' + encodeConfig(cfg);
@@ -1153,7 +1154,7 @@ function applySharedConfig(cfg){
       const c = cfg.s?.[i];
       if (c){
         const id = cfg.ids[c[0]];
-        addFile(id, s.label);
+        addFile(id, cfg.pg ? `p${cfg.pg}-jacket-${s.label}` : s.label);
         assign[s.id] = { fileId:id, zoom:1, x:0, y:0, trim:'auto', region:null,
           sheetKind: c[1] != null ? KIND_CODES[c[1]] : null };
       } else {
@@ -1507,6 +1508,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1105</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1106</div>
 </body>
 </html>
