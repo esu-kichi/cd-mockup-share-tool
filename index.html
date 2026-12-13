@@ -299,7 +299,7 @@ function inferFile(name, width, height, isFree){
       return sheet(uraName ? 'jacketUra' : 'jacketOmote');
   }
   const isJacket = has('jacket','booklet','ジャケット','ブックレット');
-  const isBack   = has('back','inlay','tray','バックインレイ','トレイ','裏ジャケット');
+  const isBack   = has('back','inlay','tray','バックインレイ','バックカード','トレイ','裏ジャケット');
   const isCap    = has('cap','キャップ');
   const isObi    = has('obi','帯','オビ');
   const isSilk   = has('silk','シルク','color-label','colorlabel','カラーレーベル');
@@ -311,8 +311,8 @@ function inferFile(name, width, height, isFree){
   if (isJacket && ura)   return sheet('jacketUra');
   if (isJacket && ratio && ratio > 2.4)
     return sheet(isFree('front') ? 'jacketOmote' : 'jacketUra');
-  if (has('バックインレイ裏')) return sheet('inlayFront');
-  if (has('バックインレイ表')) return sheet('inlayBack');
+  if (has('バックインレイ裏','バックカード裏')) return sheet('inlayFront');
+  if (has('バックインレイ表','バックカード表')) return sheet('inlayBack');
   if (isBack && omote) return sheet('inlayBack');
   if (isBack && ura)   return sheet('inlayFront');
   if (isCap && (omote || !ura)) return sheet('capOmote');
@@ -1831,6 +1831,6 @@ if (shared){
   loadDemo();
 }
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1338</div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:11px;color:#8a8a94;z-index:50">v2026.12.13-1340</div>
 </body>
 </html>
